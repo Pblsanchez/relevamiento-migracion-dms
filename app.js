@@ -1,4 +1,5 @@
-/* Relevamiento migración Integra → DMS · v0.2.6 (T-024; textos sin nombres propios: «equipo de migración», T-027). Cartera elegida en seleccion.js (D-126); borrador en el navegador; envío por Teams (D-124). */
+/* Relevamiento migración Integra → DMS · v0.3.0 (T-024; textos sin nombres propios: «equipo de migración», T-027). Cartera elegida en seleccion.js (D-126); borrador en el navegador; envío por Teams (D-124).
+   v0.3.0 (D-183, reunión 04/12): sin «No sé», aviso de «No migrar», etiqueta Estándar/Custom, integración Andreani.com/API/WAPI con más de una opción. */
 (function (g) {
   "use strict";
   var CAT = g.REL_CAT;
@@ -32,6 +33,27 @@
       c: contratos(cart).map(function (c) { var x = r.c[c.nro] || {}; return [c.nro, x.m || "", x.mot || "", x.ciclo || "", x.cond || "", x.integ || ""]; }),
       e: cart.clientes.map(function (k) { return [k.id, r.e[k.id] || ""]; }) };
   }
+  /* D-183: un borrador viejo puede traer «No sé» u opciones que ya no existen; se borran y quedan como pendientes */
+  function limpiar(r) {
+    function hay(lista, id) { return lista.some(function (o) { return o.id === id; }); }
+    r.c = r.c || {}; r.e = r.e || {};
+    Object.keys(r.c).forEach(function (nro) {
+      var x = r.c[nro];
+      if (x.m && !hay(CAT.migrar, x.m)) { delete x.m; delete x.mot; }
+      if (x.mot && !hay(CAT.motivos, x.mot)) delete x.mot;
+      if (x.ciclo && !hay(CAT.ciclos, x.ciclo)) delete x.ciclo;
+      if (x.cond && !hay(CAT.condiciones, x.cond)) delete x.cond;
+      if (x.integ) { var l = CAT.integLista(x.integ); if (l.length) x.integ = l.join(CAT.SEP_INTEG); else delete x.integ; }
+    });
+    Object.keys(r.e).forEach(function (k) { if (!hay(CAT.etiquetas, r.e[k])) delete r.e[k]; });
+    return r;
+  }
+  /* marca o desmarca una opción de integración en un contrato */
+  function integCon(val, id, on) {
+    var l = CAT.integLista(val).filter(function (x) { return x !== id; });
+    if (on) l.push(id);
+    return CAT.integLista(l.join(CAT.SEP_INTEG)).join(CAT.SEP_INTEG);
+  }
   function b64url(bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
   function codificar(obj) {
     var txt = JSON.stringify(obj), raw = new TextEncoder().encode(txt);
@@ -43,7 +65,7 @@
      cliente con 3 o más contratos, o cartera grande (30 o más clientes) y cliente con 2 o más. */
   var ATAJO = { min: 3, cartera: 30 };
   function conAtajo(cart, n) { return n >= ATAJO.min || (cart.clientes.length >= ATAJO.cartera && n >= 2); }
-  var API = g.REL_LIB = { ATAJO: ATAJO, conAtajo: conAtajo, contratos: contratos, migrando: migrando, clientesMig: clientesMig, pendientes: pendientes, totales: totales, payload: payload, codificar: codificar };
+  var API = g.REL_LIB = { ATAJO: ATAJO, conAtajo: conAtajo, contratos: contratos, migrando: migrando, clientesMig: clientesMig, pendientes: pendientes, totales: totales, payload: payload, codificar: codificar, limpiar: limpiar, integCon: integCon };
   if (typeof document === "undefined") return;
 
   /* ---------- estado ---------- */
@@ -54,8 +76,8 @@
     { t: "Contratos a migrar", d: "Marcá contrato por contrato si se migra a DMS. En los clientes con varios contratos tenés un atajo para responderlos juntos; igual revisá cada servicio, que podés cambiarlo." },
     { t: "Ciclo de vida", d: "Para cada contrato que se migra, elegí cuál de los ciclos de vida estándar se ajusta a su servicio." },
     { t: "Condición de entrega", d: "Elegí la condición de entrega que tiene hoy cada contrato que se migra. Una por contrato." },
-    { t: "Tipo de etiqueta", d: "Por cliente: ¿usa la etiqueta integrada de Andreani o un desarrollo propio?" },
-    { t: "Integración", d: "Para cada contrato que se migra, indicá si está integrado y de qué forma. Podés responder todo el cliente junto o copiar a otros contratos." },
+    { t: "Tipo de etiqueta", d: "Por cliente: ¿usa la etiqueta estándar de Andreani (la de andreani.com o la integrada por API) o un desarrollo propio?" },
+    { t: "Integración", d: "Para cada contrato que se migra, marcá por dónde trabaja: Andreani.com, API o WAPI. Si usa más de una, marcalas todas. Podés copiar la respuesta a otros contratos." },
     { t: "Revisar y enviar", d: "Revisá el resumen y mandalo. Se abre Teams con el mensaje ya escrito: solo tenés que apretar Enter." }
   ];
 
@@ -66,7 +88,15 @@
     return '<div class="seg" role="radiogroup" aria-label="' + esc(extra.label) + '">' + ops.map(function (o) {
       var id = name + "-" + o.id;
       return '<input type="radio" class="sr" id="' + id + '" name="' + name + '" value="' + o.id + '" data-k="' + k + '" data-ref="' + extra.ref + '"' + (val === o.id ? " checked" : "") + '>' +
-        '<label for="' + id + '" class="seg-op' + (o.id === "ns" ? " ns" : "") + '">' + esc(o.nombre) + "</label>";
+        '<label for="' + id + '" class="seg-op">' + esc(o.nombre) + "</label>";
+    }).join("") + "</div>";
+  }
+  /* casillas (más de una opción): mismo aspecto que los botones segmentados */
+  function casillas(name, k, ops, lista, extra) {
+    return '<div class="seg" role="group" aria-label="' + esc(extra.label) + '">' + ops.map(function (o) {
+      var id = name + "-" + o.id;
+      return '<input type="checkbox" class="sr" id="' + id + '" value="' + o.id + '" data-k="' + k + '" data-ref="' + extra.ref + '"' + (lista.indexOf(o.id) >= 0 ? " checked" : "") + '>' +
+        '<label for="' + id + '" class="seg-op">' + esc(o.nombre) + "</label>";
     }).join("") + "</div>";
   }
   function cabCto(c, x) {
@@ -85,33 +115,36 @@
   function barraTodo(k, cli, ops, n, titulo) {
     var i = cart.clientes.indexOf(cli);
     return '<div class="atajo" role="group" aria-label="' + esc(titulo + " · " + cli.razon) + '"><span class="atajo-t">' + esc(titulo) + "</span>" + ops.map(function (o) {
-      return '<button type="button" class="atajo-op' + (o.id === "ns" ? " ns" : "") + '" id="at-' + k + "-" + i + "-" + o.id + '" data-todo="' + k + '" data-tcli="' + i + '" data-val="' + o.id + '">' + esc(o.nombre) + "</button>";
+      return '<button type="button" class="atajo-op" id="at-' + k + "-" + i + "-" + o.id + '" data-todo="' + k + '" data-tcli="' + i + '" data-val="' + o.id + '">' + esc(o.nombre) + "</button>";
     }).join("") + "</div>";
   }
   function btnCopiar(k, nro, val) { return val ? '<button type="button" class="btn btn-ghost btn-sm" data-copiar="' + k + '" data-nro="' + nro + '">Copiar a otros contratos</button>' : ""; }
 
   /* ---------- pasos ---------- */
+  var AVISO_NO = "Un contrato que no se migra queda en Integra. Si después lo quieren usar en DMS, hay que pedir un alta de contrato nueva: no hay una segunda migración.";
   function v0() {
-    return porCliente(contratos(cart), function (c) {
-      var x = r.c[c.nro] || {};
-      return '<div class="cto">' + cabCto(c, x.m && (x.m !== "no" || x.mot)) + radios("m-" + c.nro, "m", CAT.migrar, x.m, { ref: c.nro, label: "¿Se migra el contrato " + c.nro + "?" }) +
-        (x.m === "no" ? '<div class="sub"><span class="sub-t">Motivo</span>' + radios("mot-" + c.nro, "mot", CAT.motivos, x.mot, { ref: c.nro, label: "Motivo para no migrar " + c.nro }) + "</div>" : "") + "</div>";
-    }, function (cli) {
-      var n = cli.contratos.length; if (!conAtajo(cart, n)) return "";
-      var nNo = cli.contratos.filter(function (c) { return (r.c[c.nro] || {}).m === "no"; }).length;
-      return barraTodo("m", cli, CAT.migrar, n, "Sus " + n + " contratos:") +
-        (nNo > 1 ? barraTodo("mot", cli, CAT.motivos, nNo, "Motivo para los " + nNo + " que no se migran:") : "");
-    });
+    return '<div class="alert alert-info" role="note"><div><strong>Esta es la única oportunidad de migrar.</strong> ' + esc(AVISO_NO) + "</div></div>" +
+      porCliente(contratos(cart), function (c) {
+        var x = r.c[c.nro] || {};
+        return '<div class="cto">' + cabCto(c, x.m && (x.m !== "no" || x.mot)) + radios("m-" + c.nro, "m", CAT.migrar, x.m, { ref: c.nro, label: "¿Se migra el contrato " + c.nro + "?" }) +
+          (x.m === "no" ? '<div class="sub"><span class="sub-t">Motivo</span>' + radios("mot-" + c.nro, "mot", CAT.motivos, x.mot, { ref: c.nro, label: "Motivo para no migrar " + c.nro }) +
+            '<span class="small">Queda en Integra. Para usarlo en DMS más adelante, hará falta pedir un alta de contrato nueva.</span></div>' : "") + "</div>";
+      }, function (cli) {
+        var n = cli.contratos.length; if (!conAtajo(cart, n)) return "";
+        var nNo = cli.contratos.filter(function (c) { return (r.c[c.nro] || {}).m === "no"; }).length;
+        return barraTodo("m", cli, CAT.migrar, n, "Sus " + n + " contratos:") +
+          (nNo > 1 ? barraTodo("mot", cli, CAT.motivos, nNo, "Motivo para los " + nNo + " que no se migran:") : "");
+      });
   }
   function v1() {
     var m = migrando(r, cart); if (!m.length) return sinMigrar();
     return porCliente(m, function (c) {
       var x = r.c[c.nro];
       return '<div class="cto">' + cabCto(c, x.ciclo) + '<div class="cards" role="radiogroup" aria-label="Ciclo de vida del contrato ' + c.nro + '">' +
-        CAT.ciclos.concat([{ id: "ns", codigo: "", nombre: "No sé / lo consulto" }]).map(function (o) {
+        CAT.ciclos.map(function (o) {
           var id = "ci-" + c.nro + "-" + o.id;
           return '<input type="radio" class="sr" id="' + id + '" name="ci-' + c.nro + '" value="' + o.id + '" data-k="ciclo" data-ref="' + c.nro + '"' + (x.ciclo === o.id ? " checked" : "") + '>' +
-            '<label for="' + id + '" class="card-op' + (o.id === "ns" ? " ns" : "") + '"><span class="card-n">' + esc(o.nombre) + "</span>" +
+            '<label for="' + id + '" class="card-op"><span class="card-n">' + esc(o.nombre) + "</span>" +
             (o.codigo ? '<span class="card-c">' + esc(o.codigo) + "</span>" : "") + (o.nota ? '<span class="chip">' + esc(o.nota) + "</span>" : "") + "</label>";
         }).join("") + '</div><div class="acc">' + btnCopiar("ciclo", c.nro, x.ciclo) + "</div></div>";
     });
@@ -122,8 +155,8 @@
       var x = r.c[c.nro], id = "co-" + c.nro;
       return '<div class="cto">' + cabCto(c, x.cond) + '<div class="campo"><label for="' + id + '">Condición de entrega</label><select id="' + id + '" data-k="cond" data-ref="' + c.nro + '"><option value="">Elegir…</option>' +
         CAT.condiciones.map(function (o) { var t = o.id + " · " + o.nombre; return '<option value="' + o.id + '"' + (x.cond === o.id ? " selected" : "") + ' title="' + esc(o.nombre) + '">' + esc(t.length > 70 ? t.slice(0, 68) + "…" : t) + "</option>"; }).join("") +
-        '<option value="ns"' + (x.cond === "ns" ? " selected" : "") + ">No sé / lo consulto</option></select>" +
-        (x.cond && x.cond !== "ns" ? '<p class="cond-txt"><strong>' + esc(x.cond) + ".</strong> " + esc(nom(CAT.condiciones, x.cond)) + "</p>" : "") +
+        "</select>" +
+        (x.cond ? '<p class="cond-txt"><strong>' + esc(x.cond) + ".</strong> " + esc(nom(CAT.condiciones, x.cond)) + "</p>" : "") +
         '</div><div class="acc">' + btnCopiar("cond", c.nro, x.cond) + "</div></div>";
     });
   }
@@ -139,11 +172,11 @@
     var m = migrando(r, cart); if (!m.length) return sinMigrar();
     return porCliente(m, function (c) {
       var x = r.c[c.nro];
-      return '<div class="cto">' + cabCto(c, x.integ) + radios("in-" + c.nro, "integ", CAT.integraciones, x.integ, { ref: c.nro, label: "Integración del contrato " + c.nro }) +
+      return '<div class="cto">' + cabCto(c, x.integ) + casillas("in-" + c.nro, "integ", CAT.integraciones, CAT.integLista(x.integ), { ref: c.nro, label: "Integración del contrato " + c.nro + " (podés marcar más de una)" }) +
         '<div class="acc">' + btnCopiar("integ", c.nro, x.integ) + "</div></div>";
     }, function (cli) {
       var n = cli.contratos.filter(function (c) { return (r.c[c.nro] || {}).m === "si"; }).length;
-      return conAtajo(cart, n) ? barraTodo("integ", cli, CAT.integraciones, n, "Sus " + n + " contratos a migrar:") : "";
+      return conAtajo(cart, n) ? barraTodo("integ", cli, CAT.integraciones, n, "Agregar a sus " + n + " contratos a migrar:") : "";
     });
   }
   function v5() {
@@ -153,10 +186,10 @@
     var filas = contratos(cart).map(function (c) {
       var x = r.c[c.nro] || {}, mg = x.m === "si";
       return "<tr><td>" + esc(c.cli.razon) + "</td><td>" + esc(c.nro) + "</td><td>" + esc(x.m ? nom(CAT.migrar, x.m) + (x.mot ? " · " + nom(CAT.motivos, x.mot) : "") : "—") + "</td>" +
-        "<td>" + (mg ? esc(x.ciclo === "ns" ? "No sé" : (CAT.ciclos.filter(function (o) { return o.id === x.ciclo; })[0] || {}).codigo || "—") : "") + "</td>" +
-        "<td>" + (mg ? esc(x.cond === "ns" ? "No sé" : x.cond || "—") : "") + "</td>" +
+        "<td>" + (mg ? esc((CAT.ciclos.filter(function (o) { return o.id === x.ciclo; })[0] || {}).codigo || "—") : "") + "</td>" +
+        "<td>" + (mg ? esc(x.cond || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(nom(CAT.etiquetas, r.e[c.cli.id]) || "—") : "") + "</td>" +
-        "<td>" + (mg ? esc(nom(CAT.integraciones, x.integ) || "—") : "") + "</td></tr>";
+        "<td>" + (mg ? esc(CAT.integNombre(x.integ) || "—") : "") + "</td></tr>";
     }).join("");
     h += '<div class="tabla-wrap"><table><caption class="sr-only">Resumen de tus respuestas</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Contrato</th><th scope="col">¿Migra?</th><th scope="col">Ciclo</th><th scope="col">Condición</th><th scope="col">Etiqueta</th><th scope="col">Integración</th></tr></thead><tbody>' + filas + "</tbody></table></div>";
     h += '<div class="envio"><button type="button" class="btn btn-primary" id="btnEnviar"' + (t.pen ? " disabled" : "") + ">Enviar al equipo de migración por Teams</button>" +
@@ -194,7 +227,7 @@
   function abrirCopia(k, nro) {
     var val = r.c[nro][k], otros = migrando(r, cart).filter(function (c) { return c.nro !== nro; });
     copia = { k: k, nro: nro, val: val };
-    var txt = val === "ns" ? "No sé" : k === "ciclo" ? (CAT.ciclos.filter(function (o) { return o.id === val; })[0] || {}).nombre : k === "integ" ? nom(CAT.integraciones, val) : val + " · " + nom(CAT.condiciones, val);
+    var txt = k === "ciclo" ? (CAT.ciclos.filter(function (o) { return o.id === val; })[0] || {}).nombre : k === "integ" ? CAT.integNombre(val) : val + " · " + nom(CAT.condiciones, val);
     document.getElementById("copiaT").textContent = "Copiar " + (k === "ciclo" ? "ciclo de vida" : k === "integ" ? "integración" : "condición de entrega");
     document.getElementById("copiaD").textContent = "«" + txt + "» del contrato " + nro + ". Ya vienen marcados los que todavía no tienen respuesta.";
     document.getElementById("copiaL").innerHTML = otros.length ? otros.map(function (c) {
@@ -218,10 +251,11 @@
       var x = rc(r, c.nro);
       if (k === "m") { x.m = val; if (val !== "no") delete x.mot; n++; }
       else if (k === "mot" && x.m === "no") { x.mot = val; n++; }
-      else if (k === "integ" && x.m === "si") { x.integ = val; n++; }
+      else if (k === "integ" && x.m === "si") { x.integ = integCon(x.integ, val, true); n++; }
     });
     guardar();
-    aviso = "Listo: respondiste " + n + " contrato" + (n === 1 ? "" : "s") + " de " + esc(cli.razon) + " de una vez. Revisalos abajo: podés cambiar cualquiera.";
+    aviso = k === "integ" ? "Listo: agregaste «" + esc(nom(CAT.integraciones, val)) + "» a " + n + " contrato" + (n === 1 ? "" : "s") + " de " + esc(cli.razon) + ". Revisalos abajo: podés destildar cualquiera." :
+      "Listo: respondiste " + n + " contrato" + (n === 1 ? "" : "s") + " de " + esc(cli.razon) + " de una vez. Revisalos abajo: podés cambiar cualquiera.";
   }
 
   /* ---------- envío ---------- */
@@ -254,7 +288,8 @@
     var t = e.target, k = cart && t.getAttribute && t.getAttribute("data-k"); if (!k) return;
     var ref = t.getAttribute("data-ref");
     if (k === "etiq") r.e[ref] = t.value;
-    else { var x = rc(r, ref); x[k] = t.value; if (k === "m" && t.value !== "no") delete x.mot; }
+    else if (k === "integ") { var xi = rc(r, ref), v = integCon(xi.integ, t.value, t.checked); if (v) xi.integ = v; else delete xi.integ; }
+    else { var x = rc(r, ref); if (t.value) x[k] = t.value; else delete x[k]; if (k === "m" && t.value !== "no") delete x.mot; }
     guardar(); render(t.id);
   });
   document.addEventListener("click", function (e) {
@@ -271,7 +306,7 @@
   });
   g.REL_APP = { iniciar: function (c) {
     cart = c; CLAVE = "rel-dms." + c.id; paso = 0; aviso = "";
-    r = cargarBorrador() || { c: {}, e: {}, enviado: "" };
+    r = limpiar(cargarBorrador() || { c: {}, e: {}, enviado: "" });
     document.getElementById("quien").textContent = c.ejecutivo;
     render();
   } };

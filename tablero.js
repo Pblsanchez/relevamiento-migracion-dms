@@ -1,6 +1,7 @@
 /* Relevamiento migración Integra → DMS · tablero de seguimiento (T-024, E4, D-129). Solo para Pablo.
    Lee con su clave de GitHub el repo privado (publicación, respuestas consolidadas por el agente, mails de directores)
-   y las carteras cifradas del sitio. No guarda nada; los datos quedan en memoria mientras la página está abierta. */
+   y las carteras cifradas del sitio. No guarda nada; los datos quedan en memoria mientras la página está abierta.
+   v0.3.1 (D-183): integración con más de una opción por contrato ("com+api"): cada combinación se cuenta como una fila. */
 (function (g) {
   "use strict";
   var D = g.REL_DATOS, C = g.REL_CONS, CAT = g.REL_CAT, LS_TOKEN = "andreani.matriz-envios.github.token";
@@ -98,6 +99,16 @@
     var m = {}; lista.forEach(function (c) { if (c[campo]) m[c[campo]] = (m[c[campo]] || 0) + 1; });
     return ops.concat([{ id: "ns", nombre: "No sé" }]).filter(function (o, i, a) { return a.findIndex(function (z) { return z.id === o.id; }) === i; }).map(function (o) { return [o.codigo ? o.codigo + " · " + o.nombre : (o.id.length === 1 ? o.id + " · " : "") + o.nombre, m[o.id] || 0]; });
   }
+  /* D-183: opciones de integración + las combinaciones que aparecen en las respuestas ("com+api" → «Andreani.com + API») */
+  function opsInteg(lista) {
+    var ops = CAT.integraciones.slice(), vistos = {};
+    ops.forEach(function (o) { vistos[o.id] = 1; });
+    lista.forEach(function (c) {
+      var id = CAT.integLista(c.integ).join(CAT.SEP_INTEG);
+      if (id && !vistos[id]) { vistos[id] = 1; ops.push({ id: id, nombre: CAT.integNombre(id) }); }
+    });
+    return ops;
+  }
   function vResultados(fs) {
     var cts = []; fs.forEach(function (x) { if (x.estado !== "sin") cts = cts.concat(x.contratos); });
     if (!cts.length) return '<div class="alert alert-info"><div>Todavía no hay respuestas para mostrar con estos filtros.</div></div>';
@@ -109,7 +120,7 @@
       tablaConteo("Ciclo de vida", contar(mig, "ciclo", CAT.ciclos), n(mig.length) + " contratos a migrar") +
       tablaConteo("Condición de entrega", contar(mig, "cond", CAT.condiciones), n(mig.length) + " contratos a migrar") +
       tablaConteo("Tipo de etiqueta", CAT.etiquetas.concat([{ id: "ns", nombre: "No sé" }]).filter(function (o, i, a) { return a.findIndex(function (z) { return z.id === o.id; }) === i; }).map(function (o) { return [o.nombre, et[o.id] || 0]; }), n(Object.keys(clis).length) + " clientes con contratos a migrar") +
-      tablaConteo("Integración", contar(mig, "integ", CAT.integraciones), n(mig.length) + " contratos a migrar") + "</div>";
+      tablaConteo("Integración", contar(mig.map(function (c) { return { integ: CAT.integLista(c.integ).join(CAT.SEP_INTEG) || c.integ }; }), "integ", opsInteg(mig)), n(mig.length) + " contratos a migrar") + "</div>";
   }
   function pintar() {
     var fs = filtradas(); kpis(fs);
@@ -130,7 +141,7 @@
     filtradas().forEach(function (x) {
       x.contratos.forEach(function (c) {
         var ci = CAT.ciclos.filter(function (o) { return o.id === c.ciclo; })[0];
-        lin.push(x.est.concat([EST[x.estado][0], fecha(x.enviado), c.razon, c.sap, c.nro, c.servicio, nom(CAT.migrar, c.m), nom(CAT.motivos, c.mot), c.ciclo === "ns" ? "No sé" : ci ? ci.codigo + " · " + ci.nombre : "", c.cond ? (c.cond === "ns" ? "No sé" : c.cond + " · " + nom(CAT.condiciones, c.cond)) : "", nom(CAT.etiquetas, c.etiq), nom(CAT.integraciones, c.integ)]));
+        lin.push(x.est.concat([EST[x.estado][0], fecha(x.enviado), c.razon, c.sap, c.nro, c.servicio, nom(CAT.migrar, c.m), nom(CAT.motivos, c.mot), c.ciclo === "ns" ? "No sé" : ci ? ci.codigo + " · " + ci.nombre : "", c.cond ? (c.cond === "ns" ? "No sé" : c.cond + " · " + nom(CAT.condiciones, c.cond)) : "", nom(CAT.etiquetas, c.etiq), CAT.integNombre(c.integ) || nom(CAT.integraciones, c.integ)]));
       });
     });
     var csv = "\uFEFF" + lin.map(function (f) { return f.map(function (v) { v = String(v == null ? "" : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(";"); }).join("\r\n");
