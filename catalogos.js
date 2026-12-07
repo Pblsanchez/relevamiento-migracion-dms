@@ -1,10 +1,9 @@
-/* Relevamiento migración Integra → DMS · catálogos (T-024, D-125; cambios de la reunión del 04/12: D-183). Sin datos de clientes. */
+/* Relevamiento migración Integra → DMS · catálogos (T-024, D-125; reunión 04/12: D-183; refinamiento 07/12: D-184). Sin datos de clientes. */
 (function (g) {
   "use strict";
   g.REL_CAT = {
-    version: "0.3",
+    version: "0.4",
     destino: "psanchez@andreani.com",
-    // Sin «No sé» en ninguna sección (D-183)
     migrar: [
       { id: "si", nombre: "Migrar" },
       { id: "no", nombre: "No migrar" }
@@ -13,49 +12,78 @@
       { id: "inactivo", nombre: "Inactivo" },
       { id: "baja", nombre: "A dar de baja" }
     ],
-    // Provisorios hasta tener ciclo actual vs. sugerido (D-125; pendiente E6)
-    ciclos: [
-      { id: "c1", codigo: "Alertran motives v4", nombre: "2 intentos de visita y devolución", nota: "Es el estándar de hoy" },
-      { id: "c2", codigo: "B-3 , B-2 , CU-7-DES", nombre: "2 visitas + custodia de 7 días descentralizada" },
-      { id: "c3", codigo: "CU-7-DES", nombre: "Retira en sucursal · custodia de 7 días descentralizada" },
-      { id: "c4", codigo: "B-3 , B-2", nombre: "Retiro en domicilio · 2 visitas sin custodia" }
+    /* Ciclo de vida (D-184): el actual y el sugerido vienen por contrato en el paquete cifrado.
+       Solo se pregunta si el actual no es el sugerido. En el envío: sug / act (respuesta), std (ya es el estándar), sd (sin dato). */
+    cicloResp: [
+      { id: "sug", nombre: "Sí, pasar al sugerido" },
+      { id: "act", nombre: "No, mantener el actual" }
     ],
-    // Condiciones de entrega B2C: una sola por contrato (D-125). Se depuran cuando las valide Gabriel García (E6).
+    cicloEst: { sug: "Acepta el sugerido", act: "Mantiene el actual", std: "Ya tenía el sugerido", sd: "Sin dato de Integra" },
+    // Condiciones de entrega definitivas (validadas con Gabriel García, D-184). Se conservan las letras de Integra como id.
     condiciones: [
-      { id: "A", nombre: "Mayor de 18 años, puertas adentro del domicilio, solicitando exhibicion documento que acredite identidad" },
-      { id: "B", nombre: "Mayor de 18 años, solicitando exhibicion documento que acredite identidad" },
-      { id: "C", nombre: "Solo titular, solicitando exhibicion documento que acredite identidad" },
-      { id: "D", nombre: "A titular o familiar directo, solicitando exhibicion documento que acredite identidad" },
-      { id: "E", nombre: "A titular o tercero con carta autorizacion o poder firmado por el titular, solicitando exhibicion" },
-      { id: "F", nombre: "Bajo puerta con registracion de laterales" },
-      { id: "G", nombre: "Bajo puerta" },
-      { id: "H", nombre: "Firma en planilla de recorrido" },
-      { id: "I", nombre: "Gestion de firma de contrato-Ver instructivo" },
-      { id: "J", nombre: "Solo retiro" },
-      { id: "K", nombre: "Mayor de 13 años, solicitando exhibición Documento que acredite Identidad" },
-      { id: "L", nombre: "A titular con DNI o mayor de 18 años con DNI + Nro de ANDREANI + fotocopia del DNI titular" }
+      { id: "A", corto: "Mayor de 18, puertas adentro", nombre: "Mayor de 18 años, puertas adentro del domicilio, solicitando exhibicion documento que acredite identidad" },
+      { id: "C", corto: "Solo titular", nombre: "Solo titular, solicitando exhibicion documento que acredite identidad" },
+      { id: "E", corto: "Titular o tercero autorizado", nombre: "A titular o tercero con carta autorizacion o poder firmado por el titular, solicitando exhibicion" },
+      { id: "F", corto: "Bajo puerta con registro", nombre: "Bajo puerta con registracion de laterales" },
+      { id: "I", corto: "Gestión de firma de contrato", nombre: "Gestion de firma de contrato-Ver instructivo" },
+      { id: "K", corto: "Mayor de 13", nombre: "Mayor de 13 años, solicitando exhibición Documento que acredite Identidad" }
+    ],
+    // SLA por contrato (D-184)
+    slas: [
+      { id: "est", nombre: "SLA estándar" },
+      { id: "cus", nombre: "SLA custom" }
     ],
     // Por cliente (D-183)
     etiquetas: [
       { id: "est", nombre: "Estándar Andreani" },
       { id: "cus", nombre: "Desarrollo custom" }
     ],
-    // Por contrato, se puede marcar más de una (D-183). Se guarda como "com+api".
+    /* Integraciones (D-184): dos niveles por contrato, Alta y Novedades. En cada uno, una o más de Andreani.com / API / WAPI;
+       si es API o WAPI, además push, pull o ambos. Se guarda como tokens: "com+api+api-push+api-pull+wapi+wapi-pull". */
+    niveles: [
+      { id: "ia", nombre: "Integración Alta", ayuda: "Cómo carga los envíos." },
+      { id: "in", nombre: "Integración Novedades", ayuda: "Cómo recibe las novedades de sus envíos." }
+    ],
     integraciones: [
       { id: "com", nombre: "Andreani.com" },
-      { id: "api", nombre: "API" },
-      { id: "wapi", nombre: "WAPI" }
+      { id: "api", nombre: "API", modos: true },
+      { id: "wapi", nombre: "WAPI", modos: true }
     ],
-    SEP_INTEG: "+",
-    /* "com+api" → ["com","api"] (solo ids válidos, en el orden del catálogo) */
-    integLista: function (val) {
-      var ids = String(val || "").split("+");
-      return this.integraciones.filter(function (o) { return ids.indexOf(o.id) >= 0; }).map(function (o) { return o.id; });
+    modos: [
+      { id: "push", nombre: "Push" },
+      { id: "pull", nombre: "Pull" }
+    ],
+    /* lista de tokens válidos, en orden fijo; un modo sin su integración se descarta */
+    integTokens: function (val) {
+      var t = String(val || "").split("+"), out = [], self = this;
+      this.integraciones.forEach(function (o) {
+        if (t.indexOf(o.id) < 0) return;
+        out.push(o.id);
+        if (o.modos) self.modos.forEach(function (m) { if (t.indexOf(o.id + "-" + m.id) >= 0) out.push(o.id + "-" + m.id); });
+      });
+      return out;
     },
-    /* "com+api" → "Andreani.com + API" */
+    /* completo: al menos una opción, y cada API / WAPI con push o pull */
+    integOk: function (val) {
+      var t = this.integTokens(val);
+      return t.length > 0 && this.integraciones.every(function (o) {
+        return !o.modos || t.indexOf(o.id) < 0 || t.indexOf(o.id + "-push") >= 0 || t.indexOf(o.id + "-pull") >= 0;
+      });
+    },
+    /* "com+api+api-push" → «Andreani.com + API (push)» */
     integNombre: function (val) {
-      var self = this;
-      return this.integLista(val).map(function (id) { return self.integraciones.filter(function (o) { return o.id === id; })[0].nombre; }).join(" + ");
+      var t = this.integTokens(val), self = this;
+      return this.integraciones.filter(function (o) { return t.indexOf(o.id) >= 0; }).map(function (o) {
+        if (!o.modos) return o.nombre;
+        var ms = self.modos.filter(function (m) { return t.indexOf(o.id + "-" + m.id) >= 0; }).map(function (m) { return m.nombre.toLowerCase(); });
+        return o.nombre + " (" + (ms.length ? ms.join(" y ") : "falta push o pull") + ")";
+      }).join(" + ");
+    },
+    /* marca o desmarca un token; al desmarcar API / WAPI se borran sus modos */
+    integCon: function (val, tok, on) {
+      var t = this.integTokens(val).filter(function (x) { return x !== tok && (on || x.indexOf(tok + "-") !== 0); });
+      if (on) t.push(tok);
+      return this.integTokens(t.join("+")).join("+");
     }
   };
 })(typeof window !== "undefined" ? window : globalThis);

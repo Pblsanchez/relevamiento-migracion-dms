@@ -1,0 +1,17 @@
+/* T-024 v0.4 (D-184): ciclo actual vs. sugerido e integraciones en dos niveles. Paleta D-045: rojo de marca + grises. */
+.cv-cajas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--c-spacing-3); }
+.cv-cajas.uno { grid-template-columns: minmax(0, 1fr); max-width: 520px; }
+.cv-caja { display: grid; gap: var(--c-spacing-1); align-content: start; border: 1px solid var(--c-color-border-subtle); border-radius: var(--c-border-radius-small); padding: var(--c-spacing-3); background: var(--c-gray-50); }
+.cv-caja.sug { border: 2px solid var(--c-color-fill-primary); background: var(--c-color-surface); }
+.cv-t { font: 500 12px/16px var(--c-font-family-body); text-transform: uppercase; letter-spacing: .04em; color: var(--c-color-text-subtle); }
+.cv-caja.sug .cv-t { color: var(--c-red-700); }
+.cv-n { font: 500 15px/22px var(--c-font-family-body); color: var(--c-color-text-strong); }
+.cv-n.cv-sd { font-weight: 400; font-style: italic; color: var(--c-color-text-subtle); }
+.cv-caja .chip { margin-top: var(--c-spacing-1); }
+.cv-nota { margin: 0; }
+.ig-nivel { display: grid; gap: var(--c-spacing-2); padding: var(--c-spacing-3); border: 1px solid var(--c-gray-100); border-radius: var(--c-border-radius-small); }
+.ig-t { font: 500 14px/20px var(--c-font-family-body); color: var(--c-color-text-strong); }
+.ig-t .small { font-weight: 400; margin-left: var(--c-spacing-1); }
+.ig-falta { font: 500 12px/16px var(--c-font-family-body); color: var(--c-color-warning-strong); background: var(--c-color-warning-subtle); border-radius: var(--c-border-radius-xsmall); padding: 1px var(--c-spacing-2); margin-left: var(--c-spacing-1); }
+input.sr[type="checkbox"]:checked + .seg-op::before { content: "✓ "; }
+@media (max-width: 700px) { .cv-cajas { grid-template-columns: minmax(0, 1fr); } }
