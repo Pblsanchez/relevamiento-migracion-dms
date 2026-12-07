@@ -1,4 +1,4 @@
-/* Relevamiento migración Integra → DMS · datos (T-024, D-126). Sin datos en el código.
+/* Relevamiento migración Integra → DMS · datos (T-024, D-126; ciclo actual y sugerido por contrato: D-184). Sin datos en el código.
    Arma las carteras (Matriz B2C → RSA → estructura comercial), las cifra (AES-GCM, clave en el # del link) y las descifra. */
 (function (g) {
   "use strict";
@@ -51,9 +51,22 @@
     f.forEach(function (x) { var t = [x[i.d], x[i.gc], x[i.gcu], x[i.e]].map(function (y) { return String(y || "").trim(); }); if (x[i.r] && t[3]) out[plano(x[i.r])] = t; });
     return out;
   }
+  /* ciclos (opcional, D-184): relevamiento/ciclos.json del repo privado.
+     { ciclos: { id: [actual coloquial, sugerido, 1 si el actual ya es el sugerido] }, contratos: { id: "nro nro …" } } → nro sin ceros adelante → id */
+  function nroClave(n) { return String(n == null ? "" : n).trim().replace(/^0+/, ""); }
+  function leerCiclos(obj) {
+    if (!obj) return null;
+    if (!obj.ciclos || !obj.contratos || typeof obj.ciclos !== "object" || typeof obj.contratos !== "object") throw new Error("ciclos.json no tiene el formato esperado (ciclos y contratos).");
+    var porNro = {}, n = 0;
+    Object.keys(obj.contratos).forEach(function (id) {
+      if (!obj.ciclos[id]) return;
+      String(obj.contratos[id]).split(/\s+/).forEach(function (nro) { nro = nroClave(nro); if (nro) { porNro[nro] = id; n++; } });
+    });
+    return { cat: obj.ciclos, porNro: porNro, contratos: n };
+  }
 
-  /* base: matriz/base.json · vinculos: rsa/vinculos.json · csv: fuentes/rentabilidad_rsa.csv (texto) · asigTxt: asignaciones.csv (texto, opcional) */
-  function armar(base, vinculos, csv, asigTxt) {
+  /* base: matriz/base.json · vinculos: rsa/vinculos.json · csv: fuentes/rentabilidad_rsa.csv (texto) · asigTxt: asignaciones.csv (texto, opcional) · ciclosObj: ciclos.json (opcional) */
+  function armar(base, vinculos, csv, asigTxt, ciclosObj) {
     var filas = parseCSV(csv, ";"), cab = (filas.shift() || []).map(sinAcentos);
     function col(re) { for (var i = 0; i < cab.length; i++) if (re.test(cab[i])) return i; return -1; }
     var iR = col(/^id_rsa$/), iE = col(/^ejecutivo/), iGcu = col(/^gerente cuenta/), iGc = col(/^gerente comercial/), iD = col(/^direccion/);
@@ -66,6 +79,7 @@
     Object.keys(asig).forEach(function (k) { asig[k] = uni(asig[k]); });
     var vin = {};
     ((vinculos && vinculos.vinculos) || []).forEach(function (v) { vin[v.rs] = v; });
+    var cic = leerCiclos(ciclosObj), cicUsados = {};
 
     var clientes = {}, orden = [];
     ((base && base.registros) || []).forEach(function (r) {
@@ -77,7 +91,8 @@
       if (r.servicio) s[String(r.servicio).trim()] = 1;
     });
 
-    var est = [], idxEst = {}, cli = [], st = { clientes: 0, contratos: 0, porCRM: { clientes: 0, contratos: 0 }, sinAsignar: { clientes: 0, contratos: 0, sinVinculo: 0, sinEstructura: 0, ambiguos: 0 } };
+    var est = [], idxEst = {}, cli = [], st = { clientes: 0, contratos: 0, porCRM: { clientes: 0, contratos: 0 }, sinAsignar: { clientes: 0, contratos: 0, sinVinculo: 0, sinEstructura: 0, ambiguos: 0 },
+      ciclos: { con: 0, sin: 0, cargado: !!cic } };
     function idx(t) { var j = t.join("\u0001"); if (!(j in idxEst)) { idxEst[j] = est.length; est.push(t); } return idxEst[j]; }
     orden.sort(function (a, b) { return a.localeCompare(b, "es"); }).forEach(function (rs) {
       var k = clientes[rs], v = vin[rs] || { rsa: [], sol: [] }, tuplas = {};
@@ -85,7 +100,11 @@
       var ks = Object.keys(tuplas), e = -1, crm = false;
       if (ks.length === 1) e = idx(tuplas[ks[0]]);
       else if (asig[plano(rs)]) { e = idx(asig[plano(rs)]); crm = true; }
-      var cts = Object.keys(k.cts).sort().map(function (n) { return [n, Object.keys(k.cts[n]).sort().join(" · ")]; });
+      var cts = Object.keys(k.cts).sort().map(function (n) {
+        var ct = [n, Object.keys(k.cts[n]).sort().join(" · ")];
+        if (cic) { var id = cic.porNro[nroClave(n)]; if (id) { ct.push(id); cicUsados[id] = cic.cat[id]; st.ciclos.con++; } else st.ciclos.sin++; }
+        return ct;
+      });
       cli.push([rs, String((v.sol || [])[0] || ""), e, cts]);
       st.clientes++; st.contratos += cts.length;
       if (crm) { st.porCRM.clientes++; st.porCRM.contratos += cts.length; }
@@ -95,16 +114,19 @@
       }
     });
     st.ejecutivos = est.length;
-    return { paquete: { v: 1, gen: new Date().toISOString(), est: est, cli: cli }, stats: st };
+    var pq = { v: 2, gen: new Date().toISOString(), est: est, cli: cli };
+    if (cic) pq.cic = cicUsados;
+    return { paquete: pq, stats: st };
   }
 
   /* ---------- cartera de una selección ---------- */
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ("0000000" + (h >>> 0).toString(16)).slice(-8); }
+  function ciclo(pq, id) { var c = id && pq.cic && pq.cic[id]; return c ? { id: id, act: c[0] || "", sug: c[1] || "", igual: !!c[2] } : null; }
   function cartera(pq, e) {
     var sin = e === SIN.id || e < 0, t = sin ? [] : pq.est[e];
     return { id: sin ? SIN.id : "e" + hash(t.join("|")), ejecutivo: sin ? SIN.nombre : t[3], estructura: t,
       clientes: pq.cli.map(function (c, i) { return { c: c, i: i }; }).filter(function (x) { return sin ? x.c[2] < 0 : x.c[2] === e; }).map(function (x) {
-        return { id: x.c[1] || "c" + hash(x.c[0]), razon: x.c[0], sap: x.c[1], contratos: x.c[3].map(function (ct) { return { nro: ct[0], servicio: ct[1] }; }) };
+        return { id: x.c[1] || "c" + hash(x.c[0]), razon: x.c[0], sap: x.c[1], contratos: x.c[3].map(function (ct) { return { nro: ct[0], servicio: ct[1], ciclo: ciclo(pq, ct[2]) }; }) };
       }) };
   }
 
@@ -142,6 +164,6 @@
     }).then(function (b) { return descifrar(b, clave); });
   }
 
-  g.REL_DATOS = { VER: "0.2.4", SIN: SIN, ARCHIVO: "datos/carteras.bin", armar: armar, parseCSV: parseCSV, clavePersona: clavePersona, leerAsignaciones: leerAsignaciones, cartera: cartera, hash: hash,
+  g.REL_DATOS = { VER: "0.3", SIN: SIN, ARCHIVO: "datos/carteras.bin", armar: armar, parseCSV: parseCSV, clavePersona: clavePersona, leerAsignaciones: leerAsignaciones, leerCiclos: leerCiclos, cartera: cartera, hash: hash,
     cifrar: cifrar, descifrar: descifrar, claveDelLink: claveDelLink, cargar: cargar, b64: b64, b64u: b64u, deb64u: deb64u, sinAcentos: sinAcentos };
 })(typeof window !== "undefined" ? window : globalThis);

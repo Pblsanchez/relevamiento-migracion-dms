@@ -1,6 +1,7 @@
-/* Relevamiento migración Integra → DMS · consolidación y análisis de respuestas (T-024, E4, D-129). Sin datos en el código.
+/* Relevamiento migración Integra → DMS · consolidación y análisis de respuestas (T-024, E4, D-129; envío v2 con SLA e integración de novedades: D-184). Sin datos en el código.
    Lo usan el tablero (navegador) y el agente (Node) para juntar los mensajes de Teams.
-   Teams pega el texto dos veces: se lee solo el PRIMER código REL-DMS de cada mensaje. */
+   Teams pega el texto dos veces: se lee solo el PRIMER código REL-DMS de cada mensaje.
+   Cada contrato del envío: [nro, migra, motivo, ciclo, condición, integración alta, SLA, integración novedades] (v1 traía solo hasta la integración). */
 (function (g) {
   "use strict";
   var RE = /REL-DMS\|(\d+)\|([A-Za-z0-9_-]+)\|([zj])\|([A-Za-z0-9_-]+?)(?=Relevamiento|[^A-Za-z0-9_-]|$)/;
@@ -57,11 +58,11 @@
       porEst[k].forEach(function (c) {
         var cid = c[1] || "c" + D.hash(c[0]), et = re[cid] || "";
         c[3].forEach(function (ct) {
-          var x = rc[ct[0]] || [ct[0], "", "", "", "", ""];
+          var x = rc[ct[0]] || [ct[0], "", "", "", "", "", "", ""];
           f.ct++; if (x[1]) f.resp++; if (x[1] === "si") f.mig++; if (x[1] === "no") f.no++;
           var mg = x[1] === "si";
           [x[1], mg ? x[3] : "", mg ? x[4] : "", mg ? x[5] : "", mg ? et : ""].forEach(function (v) { if (v === "ns") f.ns++; });
-          f.contratos.push({ razon: c[0], sap: c[1], nro: ct[0], servicio: ct[1], m: x[1], mot: x[2], ciclo: mg ? x[3] : "", cond: mg ? x[4] : "", integ: mg ? x[5] : "", etiq: mg ? et : "" });
+          f.contratos.push({ razon: c[0], sap: c[1], nro: ct[0], servicio: ct[1], m: x[1], mot: x[2], ciclo: mg ? x[3] : "", cond: mg ? x[4] : "", integ: mg ? x[5] : "", sla: mg ? x[6] || "" : "", inov: mg ? x[7] || "" : "", etiq: mg ? et : "" });
         });
       });
       f.estado = !env ? "sin" : f.resp < f.ct ? "inc" : f.ns ? "ns" : "ok";
