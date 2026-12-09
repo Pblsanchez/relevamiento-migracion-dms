@@ -1,25 +1,30 @@
-/* Relevamiento migración Integra → DMS · catálogos (T-024, D-125; reunión 04/12: D-183; refinamiento 07/12: D-184). Sin datos de clientes. */
+/* Relevamiento migración Integra → DMS · catálogos (T-024, D-125; reunión 04/12: D-183; refinamiento 07/12: D-185; migrar inactivo 09/12: D-189). Sin datos de clientes. */
 (function (g) {
   "use strict";
   g.REL_CAT = {
-    version: "0.4",
+    version: "0.5",
     destino: "psanchez@andreani.com",
     migrar: [
       { id: "si", nombre: "Migrar" },
       { id: "no", nombre: "No migrar" }
     ],
-    motivos: [
+    /* D-189: con «Migrar» se puede marcar, opcional, «Migrar inactivo». Se guarda en el campo motivo del envío como «ina».
+       Un contrato inactivo no responde los pasos 2 a 6: toma la configuración que tiene hoy en Integra. «No migrar» ya no lleva motivo. */
+    inactivo: { id: "ina", nombre: "Migrar inactivo" },
+    avisoInactivo: "Se migra inactivo con la configuración que tiene hoy en Integra (ciclo de vida, condición de entrega, SLA, etiqueta e integraciones). No hace falta completar nada más para este contrato.",
+    /* motivos de «No migrar» de envíos anteriores al 09/12 (solo para leerlos en el tablero) */
+    motivosViejos: [
       { id: "inactivo", nombre: "Inactivo" },
       { id: "baja", nombre: "A dar de baja" }
     ],
-    /* Ciclo de vida (D-184): el actual y el sugerido vienen por contrato en el paquete cifrado.
-       Solo se pregunta si el actual no es el sugerido. En el envío: sug / act (respuesta), std (ya es el estándar), sd (sin dato). */
+    /* Ciclo de vida (D-185): el actual y el sugerido vienen por contrato en el paquete cifrado.
+       Solo se pregunta si el actual no es el sugerido. En el envío: sug / act (respuesta), std (ya es el sugerido), sd (sin dato). */
     cicloResp: [
       { id: "sug", nombre: "Sí, pasar al sugerido" },
       { id: "act", nombre: "No, mantener el actual" }
     ],
     cicloEst: { sug: "Acepta el sugerido", act: "Mantiene el actual", std: "Ya tenía el sugerido", sd: "Sin dato de Integra" },
-    // Condiciones de entrega definitivas (validadas con Gabriel García, D-184). Se conservan las letras de Integra como id.
+    // Condiciones de entrega definitivas (validadas con Gabriel García, D-185). Se conservan las letras de Integra como id.
     condiciones: [
       { id: "A", corto: "Mayor de 18, puertas adentro", nombre: "Mayor de 18 años, puertas adentro del domicilio, solicitando exhibicion documento que acredite identidad" },
       { id: "C", corto: "Solo titular", nombre: "Solo titular, solicitando exhibicion documento que acredite identidad" },
@@ -28,7 +33,7 @@
       { id: "I", corto: "Gestión de firma de contrato", nombre: "Gestion de firma de contrato-Ver instructivo" },
       { id: "K", corto: "Mayor de 13", nombre: "Mayor de 13 años, solicitando exhibición Documento que acredite Identidad" }
     ],
-    // SLA por contrato (D-184)
+    // SLA por contrato (D-185)
     slas: [
       { id: "est", nombre: "SLA estándar" },
       { id: "cus", nombre: "SLA custom" }
@@ -38,7 +43,7 @@
       { id: "est", nombre: "Estándar Andreani" },
       { id: "cus", nombre: "Desarrollo custom" }
     ],
-    /* Integraciones (D-184): dos niveles por contrato, Alta y Novedades. En cada uno, una o más de Andreani.com / API / WAPI;
+    /* Integraciones (D-185): dos niveles por contrato, Alta y Novedades. En cada uno, una o más de Andreani.com / API / WAPI;
        si es API o WAPI, además push, pull o ambos. Se guarda como tokens: "com+api+api-push+api-pull+wapi+wapi-pull". */
     niveles: [
       { id: "ia", nombre: "Integración Alta", ayuda: "Cómo carga los envíos." },
@@ -53,6 +58,12 @@
       { id: "push", nombre: "Push" },
       { id: "pull", nombre: "Pull" }
     ],
+    /* nombre de la respuesta «¿se migra?» (incluye «Migrar inactivo») */
+    migraNombre: function (m, mot) {
+      if (m === "si") return mot === this.inactivo.id ? this.inactivo.nombre : "Migrar";
+      if (m === "no") return "No migrar";
+      return "";
+    },
     /* lista de tokens válidos, en orden fijo; un modo sin su integración se descarta */
     integTokens: function (val) {
       var t = String(val || "").split("+"), out = [], self = this;
