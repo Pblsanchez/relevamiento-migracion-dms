@@ -2,10 +2,11 @@
    Lee con su clave de GitHub el repo privado (publicación, respuestas consolidadas por el agente, mails de directores)
    y las carteras cifradas del sitio. No guarda nada; los datos quedan en memoria mientras la página está abierta.
    v0.3.1 (D-183): integración con más de una opción por contrato.
-   v0.4 (D-184): ciclo (acepta sugerido / mantiene actual / ya era el sugerido / sin dato), SLA e integraciones Alta y Novedades con push / pull. */
+   v0.4 (D-185): ciclo (acepta sugerido / mantiene actual / ya era el sugerido / sin dato), SLA e integraciones Alta y Novedades con push / pull.
+   v0.5 (D-189): «¿Se migra?» en Migrar / Migrar inactivo / No migrar; los inactivos no entran en los conteos de los pasos 2 a 6. */
 (function (g) {
   "use strict";
-  var D = g.REL_DATOS, C = g.REL_CONS, CAT = g.REL_CAT, LS_TOKEN = "andreani.matriz-envios.github.token";
+  var D = g.REL_DATOS, C = g.REL_CONS, CAT = g.REL_CAT, LS_TOKEN = "andreani.matriz-envios.github.token", INA = CAT.inactivo.id;
   var PRIV = "https://api.github.com/repos/Pblsanchez/andreani-migracion-datos/contents/relevamiento/";
   var SITIO = "https://pblsanchez.github.io/relevamiento-migracion-dms/";
   var EST = { sin: ["Sin enviar", "e-sin"], inc: ["Incompleto", "e-ns"], ns: ["Enviado con «No sé»", "e-ns"], ok: ["Enviado", "e-ok"] };
@@ -68,7 +69,7 @@
   function kpis(fs) {
     var t = C.totales(fs), r = st.resp;
     $("kpis").innerHTML = [["Carteras enviadas", n(t.enviadas) + " / " + n(t.carteras), t.pct + " %"], ["Contratos relevados", n(t.resp) + " / " + n(t.ct), t.pctCt + " %"],
-      ["Se migran", n(t.mig), t.resp ? Math.round(t.mig * 100 / t.resp) + " % de lo relevado" : ""], ["Respuestas «No sé»", n(t.ns), t.conNs + " carteras para revisar"],
+      ["Se migran", n(t.mig), (t.resp ? Math.round(t.mig * 100 / t.resp) + " % de lo relevado" : "") + (t.ina ? " · " + n(t.ina) + " inactivos" : "")], ["Respuestas «No sé»", n(t.ns), t.conNs + " carteras para revisar"],
       ["Última consolidación", r && r.actualizado ? fecha(r.actualizado) : "Todavía no", r && r.stats ? r.stats.aplicados + " envíos nuevos en la última" : "Pedíselo al agente"]].map(function (k) {
       return '<div class="pub-stat"><span class="small">' + k[0] + "</span><b>" + k[1] + '</b><span class="small">' + esc(k[2]) + "</span></div>";
     }).join("");
@@ -97,7 +98,7 @@
       "</tbody></table></div></section>";
   }
 
-  /* D-184: cada opción de integración se cuenta aparte (un contrato con API push y pull suma en las dos filas) */
+  /* D-185: cada opción de integración se cuenta aparte (un contrato con API push y pull suma en las dos filas) */
   function filasInteg(lista, campo) {
     var m = {};
     lista.forEach(function (c) { CAT.integTokens(c[campo]).forEach(function (t) { m[t] = (m[t] || 0) + 1; }); });
@@ -111,11 +112,12 @@
   function vResultados(fs) {
     var cts = []; fs.forEach(function (x) { if (x.estado !== "sin") cts = cts.concat(x.contratos); });
     if (!cts.length) return '<div class="alert alert-info"><div>Todavía no hay respuestas para mostrar con estos filtros.</div></div>';
-    var mig = cts.filter(function (c) { return c.m === "si"; }), clis = {};
+    /* mig = se migran y se relevaron (sin los inactivos, que toman la configuración de Integra) */
+    var mig = cts.filter(function (c) { return c.m === "si" && c.mot !== INA; }), clis = {};
     mig.forEach(function (c) { clis[c.razon] = c.etiq; });
-    var migra = [["Migrar", mig.length]].concat(CAT.motivos.map(function (o) { return ["No migrar · " + o.nombre, cts.filter(function (c) { return c.m === "no" && c.mot === o.id; }).length]; }));
+    var migra = [["Migrar", mig.length], [CAT.inactivo.nombre, cts.filter(function (c) { return c.m === "si" && c.mot === INA; }).length], ["No migrar", cts.filter(function (c) { return c.m === "no"; }).length]];
     var et = {}; Object.keys(clis).forEach(function (k) { et[clis[k]] = (et[clis[k]] || 0) + 1; });
-    var base = n(mig.length) + " contratos a migrar";
+    var base = n(mig.length) + " contratos a migrar (sin los inactivos)";
     return '<div class="tb-grid">' + tablaConteo("¿Se migra?", migra, n(cts.length) + " contratos relevados") +
       tablaConteo("Ciclo de vida", Object.keys(CAT.cicloEst).map(function (k) { return [CAT.cicloEst[k], mig.filter(function (c) { return c.ciclo === k; }).length]; }), base) +
       tablaConteo("Condición de entrega", CAT.condiciones.map(function (o) { return [o.corto, mig.filter(function (c) { return c.cond === o.id; }).length]; }), base) +
@@ -138,11 +140,11 @@
     g.open("https://teams.microsoft.com/l/chat/0/0?users=" + encodeURIComponent(info.mail) + "&message=" + encodeURIComponent(msg), "_blank", "noopener");
   }
   function descargar() {
-    var cab = ["Dirección", "Gerente comercial", "Gerente de cuenta", "Ejecutivo", "Estado de la cartera", "Enviado", "Razón social", "SAP", "Contrato", "Servicio", "¿Migra?", "Motivo", "Ciclo de vida", "Condición", "SLA", "Etiqueta", "Integración Alta", "Integración Novedades"];
+    var cab = ["Dirección", "Gerente comercial", "Gerente de cuenta", "Ejecutivo", "Estado de la cartera", "Enviado", "Razón social", "SAP", "Contrato", "Servicio", "¿Migra?", "Motivo (envíos anteriores al 09/12)", "Ciclo de vida", "Condición", "SLA", "Etiqueta", "Integración Alta", "Integración Novedades"];
     var lin = [cab];
     filtradas().forEach(function (x) {
       x.contratos.forEach(function (c) {
-        lin.push(x.est.concat([EST[x.estado][0], fecha(x.enviado), c.razon, c.sap, c.nro, c.servicio, nom(CAT.migrar, c.m), nom(CAT.motivos, c.mot), CAT.cicloEst[c.ciclo] || c.ciclo, c.cond ? nom(CAT.condiciones, c.cond) : "", nom(CAT.slas, c.sla), nom(CAT.etiquetas, c.etiq), CAT.integNombre(c.integ) || c.integ, CAT.integNombre(c.inov) || c.inov]));
+        lin.push(x.est.concat([EST[x.estado][0], fecha(x.enviado), c.razon, c.sap, c.nro, c.servicio, CAT.migraNombre(c.m, c.mot) || c.m, c.m === "no" ? nom(CAT.motivosViejos, c.mot) : "", CAT.cicloEst[c.ciclo] || c.ciclo, c.cond ? nom(CAT.condiciones, c.cond) : "", nom(CAT.slas, c.sla), nom(CAT.etiquetas, c.etiq), CAT.integNombre(c.integ) || c.integ, CAT.integNombre(c.inov) || c.inov]));
       });
     });
     var csv = "\uFEFF" + lin.map(function (f) { return f.map(function (v) { v = String(v == null ? "" : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(";"); }).join("\r\n");
