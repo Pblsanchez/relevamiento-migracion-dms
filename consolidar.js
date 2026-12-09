@@ -1,10 +1,13 @@
-/* Relevamiento migración Integra → DMS · consolidación y análisis de respuestas (T-024, E4, D-129; envío v2 con SLA e integración de novedades: D-184). Sin datos en el código.
+/* Relevamiento migración Integra → DMS · consolidación y análisis de respuestas (T-024, E4, D-129; envío v2 con SLA e integración de novedades: D-185; «Migrar inactivo»: D-189). Sin datos en el código.
    Lo usan el tablero (navegador) y el agente (Node) para juntar los mensajes de Teams.
    Teams pega el texto dos veces: se lee solo el PRIMER código REL-DMS de cada mensaje.
-   Cada contrato del envío: [nro, migra, motivo, ciclo, condición, integración alta, SLA, integración novedades] (v1 traía solo hasta la integración). */
+   Cada contrato del envío: [nro, migra, motivo, ciclo, condición, integración alta, SLA, integración novedades] (v1 traía solo hasta la integración).
+   motivo «ina» con migra «si» = «Migrar inactivo»: toma la configuración de Integra, no tiene respuestas de los pasos 2 a 6.
+   Los envíos anteriores al 09/12 pueden traer motivo «inactivo» / «baja» con migra «no». */
 (function (g) {
   "use strict";
   var RE = /REL-DMS\|(\d+)\|([A-Za-z0-9_-]+)\|([zj])\|([A-Za-z0-9_-]+?)(?=Relevamiento|[^A-Za-z0-9_-]|$)/;
+  var INA = "ina";
 
   function texto(html) {
     return String(html || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
@@ -54,13 +57,13 @@
       var i = +k, est = i < 0 ? ["(Sin ejecutivo asignado)", "—", "—", D.SIN.nombre] : pq.est[i], id = i < 0 ? D.SIN.id : "e" + D.hash(pq.est[i].join("|"));
       var env = envios[id], p = env && env.p, rc = {}, re = {};
       if (p) { p.c.forEach(function (x) { rc[x[0]] = x; }); (p.e || []).forEach(function (x) { re[x[0]] = x[1]; }); }
-      var f = { id: id, est: est, cli: porEst[k].length, ct: 0, resp: 0, mig: 0, no: 0, ns: 0, enviado: env ? env.fecha : "", de: env ? env.de : "", contratos: [] };
+      var f = { id: id, est: est, cli: porEst[k].length, ct: 0, resp: 0, mig: 0, ina: 0, no: 0, ns: 0, enviado: env ? env.fecha : "", de: env ? env.de : "", contratos: [] };
       porEst[k].forEach(function (c) {
         var cid = c[1] || "c" + D.hash(c[0]), et = re[cid] || "";
         c[3].forEach(function (ct) {
           var x = rc[ct[0]] || [ct[0], "", "", "", "", "", "", ""];
-          f.ct++; if (x[1]) f.resp++; if (x[1] === "si") f.mig++; if (x[1] === "no") f.no++;
-          var mg = x[1] === "si";
+          var ina = x[1] === "si" && x[2] === INA, mg = x[1] === "si" && !ina;
+          f.ct++; if (x[1]) f.resp++; if (x[1] === "si") f.mig++; if (ina) f.ina++; if (x[1] === "no") f.no++;
           [x[1], mg ? x[3] : "", mg ? x[4] : "", mg ? x[5] : "", mg ? et : ""].forEach(function (v) { if (v === "ns") f.ns++; });
           f.contratos.push({ razon: c[0], sap: c[1], nro: ct[0], servicio: ct[1], m: x[1], mot: x[2], ciclo: mg ? x[3] : "", cond: mg ? x[4] : "", integ: mg ? x[5] : "", sla: mg ? x[6] || "" : "", inov: mg ? x[7] || "" : "", etiq: mg ? et : "" });
         });
@@ -71,8 +74,8 @@
     return out.sort(function (a, b) { return a.est.join("|").localeCompare(b.est.join("|"), "es"); });
   }
   function totales(fs) {
-    var t = { carteras: fs.length, enviadas: 0, ct: 0, resp: 0, ns: 0, mig: 0, no: 0, conNs: 0 };
-    fs.forEach(function (f) { if (f.estado !== "sin") t.enviadas++; if (f.estado === "ns") t.conNs++; t.ct += f.ct; t.resp += f.resp; t.ns += f.ns; t.mig += f.mig; t.no += f.no; });
+    var t = { carteras: fs.length, enviadas: 0, ct: 0, resp: 0, ns: 0, mig: 0, ina: 0, no: 0, conNs: 0 };
+    fs.forEach(function (f) { if (f.estado !== "sin") t.enviadas++; if (f.estado === "ns") t.conNs++; t.ct += f.ct; t.resp += f.resp; t.ns += f.ns; t.mig += f.mig; t.ina += f.ina || 0; t.no += f.no; });
     t.pct = t.carteras ? Math.round(t.enviadas * 100 / t.carteras) : 0;
     t.pctCt = t.ct ? Math.round(t.resp * 100 / t.ct) : 0;
     return t;
