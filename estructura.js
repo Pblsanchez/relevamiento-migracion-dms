@@ -1,4 +1,4 @@
-/* Relevamiento migración Integra → DMS · corrección de la estructura comercial al publicar (T-024 E7, D-199, D-200 y D-203). Sin datos en el código.
+/* Relevamiento migración Integra → DMS · corrección de la estructura comercial al publicar (T-024 E7, D-199, D-200 y D-204). Sin datos en el código.
    1) Ajustes por RSA (relevamiento/ajustes-estructura.csv del repo privado): reemplazan la estructura de la base de rentabilidad
       para un RSA puntual (excepciones validadas con el CRM). Columnas: id_rsa;direccion;gerente_comercial;gerente_cuenta;ejecutivo;motivo.
    2) Un director nunca es gerente: si figura como gerente de otra dirección, la fila pasa a su propia dirección;
@@ -26,7 +26,7 @@
     return [d, gc || SIN_GC, gcu || SIN_GCU, ej];
   }
 
-  /* D-203: una sola escritura por persona en todos los niveles (la más usada). Un gerente puede tener cuentas propias:
+  /* D-204: una sola escritura por persona en todos los niveles (la más usada). Un gerente puede tener cuentas propias:
      no se lo saca del nivel ejecutivo, solo se unifica cómo se escribe su nombre. */
   function unificarPersonas(pq) {
     var k = D.clavePersona, cuenta = {}, canon = {};
