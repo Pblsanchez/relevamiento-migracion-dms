@@ -128,7 +128,7 @@
     });
   }
 
-  var VER = "0.3.2";
+  var VER = "0.3.3";
   function iniciar() {
     /* Si el navegador quedó con una versión vieja guardada, no se publica (OJO 22/11: salió sin asignaciones.csv) */
     var ok = D.VER === "0.3" && E && E.VER === VER;

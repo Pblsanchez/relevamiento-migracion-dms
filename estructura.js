@@ -1,4 +1,4 @@
-/* Relevamiento migración Integra → DMS · corrección de la estructura comercial al publicar (T-024 E7, D-199 y D-200). Sin datos en el código.
+/* Relevamiento migración Integra → DMS · corrección de la estructura comercial al publicar (T-024 E7, D-199, D-200 y D-203). Sin datos en el código.
    1) Ajustes por RSA (relevamiento/ajustes-estructura.csv del repo privado): reemplazan la estructura de la base de rentabilidad
       para un RSA puntual (excepciones validadas con el CRM). Columnas: id_rsa;direccion;gerente_comercial;gerente_cuenta;ejecutivo;motivo.
    2) Un director nunca es gerente: si figura como gerente de otra dirección, la fila pasa a su propia dirección;
@@ -26,8 +26,23 @@
     return [d, gc || SIN_GC, gcu || SIN_GCU, ej];
   }
 
+  /* D-203: una sola escritura por persona en todos los niveles (la más usada). Un gerente puede tener cuentas propias:
+     no se lo saca del nivel ejecutivo, solo se unifica cómo se escribe su nombre. */
+  function unificarPersonas(pq) {
+    var k = D.clavePersona, cuenta = {}, canon = {};
+    pq.est.forEach(function (t) { t.forEach(function (x) { if (vacio(x)) return; var c = k(x), m = cuenta[c] || (cuenta[c] = {}); m[x] = (m[x] || 0) + 1; }); });
+    var dobles = 0;
+    Object.keys(cuenta).forEach(function (c) {
+      var ops = Object.keys(cuenta[c]);
+      if (ops.length > 1) dobles++;
+      canon[c] = ops.sort(function (a, b) { return cuenta[c][b] - cuenta[c][a] || a.localeCompare(b, "es"); })[0];
+    });
+    pq.est = pq.est.map(function (t) { return t.map(function (x) { return vacio(x) ? x : canon[k(x)] || x; }); });
+    return dobles;
+  }
+
   function aplicar(pq) {
-    var dirs = {};
+    var unificadas = unificarPersonas(pq), dirs = {};
     pq.est.forEach(function (t) { if (!vacio(t[0])) dirs[D.clavePersona(t[0])] = t[0]; });
     var nuevo = [], idx = {}, mapa = pq.est.map(function (t) {
       var n = normalizar(t, dirs), j = n.join("\u0001");
@@ -38,7 +53,7 @@
     pq.est.forEach(function (t, i) { if (t.join("\u0001") !== nuevo[mapa[i]].join("\u0001")) corregidas++; });
     pq.est = nuevo;
     pq.cli.forEach(function (c) { if (c[2] >= 0) c[2] = mapa[c[2]]; });
-    return { estructuras: nuevo.length, corregidas: corregidas };
+    return { estructuras: nuevo.length, corregidas: corregidas, unificadas: unificadas };
   }
 
   /* Ajustes por RSA sobre el texto de la base de rentabilidad (antes de armar) */
@@ -83,10 +98,10 @@
     var original = D.armar;
     D.armar = function (base, vinculos, csv, asigTxt, ciclosObj, ajTxt) {
       var a = ajustar(csv, ajTxt), r = original.call(this, base, vinculos, a.csv, asigTxt, ciclosObj), c = aplicar(r.paquete);
-      r.stats.ejecutivos = c.estructuras; r.stats.estructuraCorregida = c.corregidas; r.stats.ajustes = { cargados: a.ajustes, aplicados: a.aplicados };
+      r.stats.ejecutivos = c.estructuras; r.stats.estructuraCorregida = c.corregidas; r.stats.personasUnificadas = c.unificadas; r.stats.ajustes = { cargados: a.ajustes, aplicados: a.aplicados };
       return r;
     };
     D.armar.corrige = true;
   }
-  g.REL_ESTRUCTURA = { VER: "0.3.2", normalizar: normalizar, aplicar: aplicar, ajustar: ajustar, leerAjustes: leerAjustes, cifrarCon: cifrarCon, SIN_GC: SIN_GC, SIN_GCU: SIN_GCU };
+  g.REL_ESTRUCTURA = { VER: "0.3.3", normalizar: normalizar, aplicar: aplicar, ajustar: ajustar, leerAjustes: leerAjustes, cifrarCon: cifrarCon, SIN_GC: SIN_GC, SIN_GCU: SIN_GCU };
 })(typeof window !== "undefined" ? window : globalThis);
