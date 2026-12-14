@@ -20,21 +20,21 @@
 <main class="sel-wrap">
   <div class="sel-card">
     <h1>Publicar las carteras del relevamiento</h1>
-    <p class="bajada">Arma las carteras B2C de la Matriz por estructura comercial, con el ciclo de vida actual y el sugerido de cada contrato, las cifra y te da el link para mandar al equipo. Hacelo de nuevo cuando cambie la Matriz, la base de rentabilidad o los ciclos: sale un link nuevo y el anterior deja de funcionar.</p>
+    <p class="bajada">Arma las carteras B2C de la Matriz por estructura comercial, con el ciclo de vida actual y el sugerido de cada contrato, y las cifra. Cuando cambie la Matriz, la base de rentabilidad, los ajustes de estructura o los ciclos, tocá <strong>«Actualizar carteras»</strong>: se usa el mismo link y quien ya lo tiene ve los cambios al recargar. «Publicar con link nuevo» cambia la llave y el link anterior deja de funcionar: usalo solo si el link se filtró.</p>
     <div id="estadoClave"></div>
     <div class="campo">
       <label for="fCiclos">Ciclos de vida (archivo <strong>ciclos-relevamiento.json</strong>, opcional)</label>
       <input type="file" id="fCiclos" accept=".json,application/json" aria-describedby="estadoCiclos">
       <span class="small" id="estadoCiclos">Elegilo solo si cambiaron los ciclos: se guarda en el repo privado y queda para las próximas publicaciones.</span>
     </div>
-    <div class="sel-acc"><button type="button" class="btn btn-primary" id="btnPub">Publicar carteras</button></div>
+    <div class="sel-acc"><button type="button" class="btn btn-primary" id="btnAct">Actualizar carteras (mismo link)</button><button type="button" class="btn btn-secondary" id="btnPub">Publicar con link nuevo</button></div>
     <ol class="pub-pasos" id="pasosPub" aria-live="polite"></ol>
     <div id="resultado" aria-live="polite"></div>
   </div>
 </main>
 <footer class="pie">Solo para quien administra el relevamiento. Los datos se leen del repositorio privado con tu clave y se publican cifrados. <span id="verPub"></span></footer>
 <script src="datos.js?v=0.3"></script>
-<script src="estructura.js?v=0.3.1"></script>
-<script src="publicar.js?v=0.3"></script>
+<script src="estructura.js?v=0.3.2"></script>
+<script src="publicar.js?v=0.3.2"></script>
 </body>
 </html>
