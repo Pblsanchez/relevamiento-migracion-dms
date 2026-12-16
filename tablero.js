@@ -3,7 +3,8 @@
    y las carteras cifradas del sitio. No guarda nada; los datos quedan en memoria mientras la página está abierta.
    v0.3.1 (D-183): integración con más de una opción por contrato.
    v0.4 (D-185): ciclo (acepta sugerido / mantiene actual / ya era el sugerido / sin dato), SLA e integraciones Alta y Novedades con push / pull.
-   v0.5 (D-189): «¿Se migra?» en Migrar / Migrar inactivo / No migrar; los inactivos no entran en los conteos de los pasos 2 a 6. */
+   v0.5 (D-189): «¿Se migra?» en Migrar / Migrar inactivo / No migrar; los inactivos no entran en los conteos de los pasos 2 a 6.
+   v0.6 (D-209): formulario Mobile (resultados y CSV); los envíos anteriores no lo traen. */
 (function (g) {
   "use strict";
   var D = g.REL_DATOS, C = g.REL_CONS, CAT = g.REL_CAT, LS_TOKEN = "andreani.matriz-envios.github.token", INA = CAT.inactivo.id;
@@ -121,6 +122,7 @@
     return '<div class="tb-grid">' + tablaConteo("¿Se migra?", migra, n(cts.length) + " contratos relevados") +
       tablaConteo("Ciclo de vida", Object.keys(CAT.cicloEst).map(function (k) { return [CAT.cicloEst[k], mig.filter(function (c) { return c.ciclo === k; }).length]; }), base) +
       tablaConteo("Condición de entrega", CAT.condiciones.map(function (o) { return [o.corto, mig.filter(function (c) { return c.cond === o.id; }).length]; }), base) +
+      tablaConteo("Formulario Mobile", CAT.formularios.map(function (o) { return [o.corto, mig.filter(function (c) { return c.form === o.id; }).length]; }).concat([["Sin dato (envío anterior al 16/12)", mig.filter(function (c) { return !c.form; }).length]]), base) +
       tablaConteo("SLA", CAT.slas.map(function (o) { return [o.nombre, mig.filter(function (c) { return c.sla === o.id; }).length]; }), base) +
       tablaConteo("Tipo de etiqueta", CAT.etiquetas.map(function (o) { return [o.nombre, et[o.id] || 0]; }), n(Object.keys(clis).length) + " clientes con contratos a migrar") +
       tablaConteo("Integración Alta", filasInteg(mig, "integ"), base + " · un contrato puede sumar en varias filas") +
@@ -140,11 +142,11 @@
     g.open("https://teams.microsoft.com/l/chat/0/0?users=" + encodeURIComponent(info.mail) + "&message=" + encodeURIComponent(msg), "_blank", "noopener");
   }
   function descargar() {
-    var cab = ["Dirección", "Gerente comercial", "Gerente de cuenta", "Ejecutivo", "Estado de la cartera", "Enviado", "Razón social", "SAP", "Contrato", "Servicio", "¿Migra?", "Motivo (envíos anteriores al 09/12)", "Ciclo de vida", "Condición", "SLA", "Etiqueta", "Integración Alta", "Integración Novedades"];
+    var cab = ["Dirección", "Gerente comercial", "Gerente de cuenta", "Ejecutivo", "Estado de la cartera", "Enviado", "Razón social", "SAP", "Contrato", "Servicio", "¿Migra?", "Motivo (envíos anteriores al 09/12)", "Ciclo de vida", "Condición", "Formulario Mobile", "SLA", "Etiqueta", "Integración Alta", "Integración Novedades"];
     var lin = [cab];
     filtradas().forEach(function (x) {
       x.contratos.forEach(function (c) {
-        lin.push(x.est.concat([EST[x.estado][0], fecha(x.enviado), c.razon, c.sap, c.nro, c.servicio, CAT.migraNombre(c.m, c.mot) || c.m, c.m === "no" ? nom(CAT.motivosViejos, c.mot) : "", CAT.cicloEst[c.ciclo] || c.ciclo, c.cond ? nom(CAT.condiciones, c.cond) : "", nom(CAT.slas, c.sla), nom(CAT.etiquetas, c.etiq), CAT.integNombre(c.integ) || c.integ, CAT.integNombre(c.inov) || c.inov]));
+        lin.push(x.est.concat([EST[x.estado][0], fecha(x.enviado), c.razon, c.sap, c.nro, c.servicio, CAT.migraNombre(c.m, c.mot) || c.m, c.m === "no" ? nom(CAT.motivosViejos, c.mot) : "", CAT.cicloEst[c.ciclo] || c.ciclo, c.cond ? nom(CAT.condiciones, c.cond) : "", c.form ? nom(CAT.formularios, c.form) : "", nom(CAT.slas, c.sla), nom(CAT.etiquetas, c.etiq), CAT.integNombre(c.integ) || c.integ, CAT.integNombre(c.inov) || c.inov]));
       });
     });
     var csv = "\uFEFF" + lin.map(function (f) { return f.map(function (v) { v = String(v == null ? "" : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(";"); }).join("\r\n");

@@ -2,7 +2,7 @@
 (function (g) {
   "use strict";
   g.REL_CAT = {
-    version: "0.5",
+    version: "0.6",
     destino: "psanchez@andreani.com",
     migrar: [
       { id: "si", nombre: "Migrar" },
@@ -11,7 +11,7 @@
     /* D-189: con «Migrar» se puede marcar, opcional, «Migrar inactivo». Se guarda en el campo motivo del envío como «ina».
        Un contrato inactivo no responde los pasos 2 a 6: toma la configuración que tiene hoy en Integra. «No migrar» ya no lleva motivo. */
     inactivo: { id: "ina", nombre: "Migrar inactivo" },
-    avisoInactivo: "Se migra inactivo con la configuración que tiene hoy en Integra (ciclo de vida, condición de entrega, SLA, etiqueta e integraciones). No hace falta completar nada más para este contrato.",
+    avisoInactivo: "Se migra inactivo con la configuración que tiene hoy en Integra (ciclo de vida, condición de entrega, formulario Mobile, SLA, etiqueta e integraciones). No hace falta completar nada más para este contrato.",
     /* motivos de «No migrar» de envíos anteriores al 09/12 (solo para leerlos en el tablero) */
     motivosViejos: [
       { id: "inactivo", nombre: "Inactivo" },
@@ -32,6 +32,14 @@
       { id: "F", corto: "Bajo puerta con registro", nombre: "Bajo puerta con registracion de laterales" },
       { id: "I", corto: "Gestión de firma de contrato", nombre: "Gestion de firma de contrato-Ver instructivo" },
       { id: "K", corto: "Mayor de 13", nombre: "Mayor de 13 años, solicitando exhibición Documento que acredite Identidad" }
+    ],
+    /* Formulario Mobile de entrega (D-209, 16/12): los 4 estándar B2C propuestos en T-036 (B2C-A a D), sin opción precargada.
+       En el envío: a / b / c / d. Si cambia la propuesta, se ajustan estos textos. */
+    formularios: [
+      { id: "a", corto: "DNI o Mi Argentina + firma", nombre: "Identificación con DNI o Mi Argentina + firma", detalle: "El transportista escanea el DNI o Mi Argentina de quien recibe (con eso arma la constancia digital de la entrega) y le pide la firma en la documentación. Permite agrupar los envíos que van al mismo domicilio." },
+      { id: "b", corto: "DNI o Mi Argentina + firma + foto del sello", nombre: "Identificación con DNI o Mi Argentina + firma + foto del sello", detalle: "Igual que el anterior y, además, el transportista saca una foto del sello en la documentación." },
+      { id: "c", corto: "Firma en la documentación", nombre: "Firma en la documentación", detalle: "Quien recibe firma la documentación. Permite agrupar los envíos que van al mismo domicilio." },
+      { id: "d", corto: "Aplicación FLEX", nombre: "Aplicación FLEX", detalle: "La entrega se registra con la aplicación FLEX. No permite agrupar envíos." }
     ],
     // SLA por contrato (D-185)
     slas: [

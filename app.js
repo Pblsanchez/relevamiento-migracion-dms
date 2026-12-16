@@ -1,7 +1,8 @@
 /* Relevamiento migración Integra → DMS · v0.5.0 (T-024; textos sin nombres propios: «equipo de migración», T-027). Cartera elegida en seleccion.js (D-126); borrador en el navegador; envío por Teams (D-124).
    v0.3.0 (D-183): sin «No sé», aviso de «No migrar», etiqueta Estándar/Custom.
    v0.4.0 (D-185, 07/12): ciclo actual vs. sugerido por contrato, condiciones definitivas, sección SLA, Integraciones en dos niveles (Alta y Novedades) con push / pull.
-   v0.5.0 (D-189, 09/12): «Migrar» con opción «Migrar inactivo» (opcional; el contrato no responde los pasos 2 a 6, toma la configuración de Integra); «No migrar» sin motivo. */
+   v0.5.0 (D-189, 09/12): «Migrar» con opción «Migrar inactivo» (opcional; el contrato no responde los pasos 2 a 6, toma la configuración de Integra); «No migrar» sin motivo.
+   v0.6.0 (D-209, 16/12): formulario Mobile en la sección 3 (segundo desplegable con los 4 estándar B2C, sin opción precargada); envío v3. */
 (function (g) {
   "use strict";
   var CAT = g.REL_CAT, INA = CAT.inactivo.id;
@@ -28,7 +29,7 @@
     return [
       contratos(cart).filter(function (c) { return !(r.c[c.nro] || {}).m; }).length,
       m.filter(function (c) { return preguntaCiclo(c) && !r.c[c.nro].ciclo; }).length,
-      m.filter(function (c) { return !r.c[c.nro].cond; }).length,
+      m.filter(function (c) { return !r.c[c.nro].cond; }).length + m.filter(function (c) { return !r.c[c.nro].form; }).length,
       m.filter(function (c) { return !r.c[c.nro].sla; }).length,
       clientesMig(r, cart).filter(function (k) { return !r.e[k.id]; }).length,
       m.filter(function (c) { return !integOk(r.c[c.nro]); }).length
@@ -36,17 +37,17 @@
   }
   function totales(r, cart) {
     var m = migrando(r, cart), nk = clientesMig(r, cart).length, n = contratos(cart).length;
-    var tot = n + m.length * 3 + m.filter(preguntaCiclo).length + nk, pen = pendientes(r, cart).reduce(function (a, b) { return a + b; }, 0);
+    var tot = n + m.length * 4 + m.filter(preguntaCiclo).length + nk, pen = pendientes(r, cart).reduce(function (a, b) { return a + b; }, 0);
     return { tot: tot, hechas: tot - pen, pen: pen };
   }
   function cicloVal(c, x) { return preguntaCiclo(c) ? x.ciclo || "" : c.ciclo ? "std" : "sd"; }
-  /* payload v2: [nro, migra, motivo («ina» = migrar inactivo), ciclo (sug|act|std|sd), condición, integración alta, SLA, integración novedades]
+  /* payload v3: [nro, migra, motivo («ina» = migrar inactivo), ciclo (sug|act|std|sd), condición, integración alta, SLA, integración novedades, formulario Mobile (a|b|c|d, D-209)]
      un contrato inactivo va solo con [nro, "si", "ina"] y el resto vacío (toma la configuración de Integra) */
   function payload(r, cart) {
-    return { v: 2, id: cart.id, n: cart.ejecutivo, s: cart.estructura || [], t: new Date().toISOString().slice(0, 16),
+    return { v: 3, id: cart.id, n: cart.ejecutivo, s: cart.estructura || [], t: new Date().toISOString().slice(0, 16),
       c: contratos(cart).map(function (c) {
         var x = r.c[c.nro] || {}, mg = activo(x);
-        return [c.nro, x.m || "", inactivo(x) ? INA : "", mg ? cicloVal(c, x) : "", mg ? x.cond || "" : "", mg ? x.ia || "" : "", mg ? x.sla || "" : "", mg ? x.in || "" : ""];
+        return [c.nro, x.m || "", inactivo(x) ? INA : "", mg ? cicloVal(c, x) : "", mg ? x.cond || "" : "", mg ? x.ia || "" : "", mg ? x.sla || "" : "", mg ? x.in || "" : "", mg ? x.form || "" : ""];
       }),
       e: cart.clientes.map(function (k) { return [k.id, clientesMig(r, cart).indexOf(k) >= 0 ? r.e[k.id] || "" : ""]; }) };
   }
@@ -61,6 +62,7 @@
       if (x.mot && !(x.m === "si" && x.mot === INA)) delete x.mot;
       if (x.ciclo && !hay(CAT.cicloResp, x.ciclo)) delete x.ciclo;
       if (x.cond && !hay(CAT.condiciones, x.cond)) delete x.cond;
+      if (x.form && !hay(CAT.formularios, x.form)) delete x.form;
       if (x.sla && !hay(CAT.slas, x.sla)) delete x.sla;
       delete x.integ;
       ["ia", "in"].forEach(function (k) { if (x[k] !== undefined) { var v = CAT.integTokens(x[k]).join("+"); if (v) x[k] = v; else delete x[k]; } });
@@ -89,7 +91,7 @@
   var PASOS = [
     { t: "Contratos a migrar", d: "Marcá contrato por contrato si se migra a DMS. Si se migra pero está inactivo, marcá también «Migrar inactivo». En los clientes con varios contratos tenés un atajo para responderlos juntos; igual revisá cada servicio, que podés cambiarlo." },
     { t: "Ciclo de vida", d: "Para cada contrato que se migra te mostramos el ciclo de vida que tiene hoy en Integra y el que sugerimos para DMS. Indicá si pasa al sugerido. Si ya tiene el sugerido, no hay nada que responder." },
-    { t: "Condición de entrega", d: "Elegí la condición de entrega de cada contrato que se migra. Una por contrato." },
+    { t: "Condición de entrega y formulario Mobile", d: "Para cada contrato que se migra, elegí la condición de entrega y el formulario Mobile que usa el transportista al entregar. Una opción de cada una por contrato." },
     { t: "SLA", d: "Para cada contrato que se migra, indicá si trabaja con el SLA estándar o con un SLA custom." },
     { t: "Tipo de etiqueta", d: "Por cliente: ¿usa la etiqueta estándar de Andreani (la de andreani.com o la integrada por API) o un desarrollo propio?" },
     { t: "Integraciones", d: "Para cada contrato que se migra, marcá cómo da de alta los envíos y cómo recibe las novedades: Andreani.com, API o WAPI (podés marcar más de una). Si es API o WAPI, indicá si es push, pull o los dos." },
@@ -178,13 +180,22 @@
     var m = migrando(r, cart); if (!m.length) return sinMigrar();
     return porCliente(m, function (c) {
       var x = r.c[c.nro], id = "co-" + c.nro;
-      return '<div class="cto">' + cabCto(c, x.cond) + '<div class="campo"><label for="' + id + '">Condición de entrega</label><select id="' + id + '" data-k="cond" data-ref="' + c.nro + '"><option value="">Elegir…</option>' +
+      return '<div class="cto">' + cabCto(c, x.cond && x.form) + '<div class="campo"><label for="' + id + '">Condición de entrega</label><select id="' + id + '" data-k="cond" data-ref="' + c.nro + '"><option value="">Elegir…</option>' +
         CAT.condiciones.map(function (o) { var t = o.nombre; return '<option value="' + o.id + '"' + (x.cond === o.id ? " selected" : "") + ' title="' + esc(o.nombre) + '">' + esc(t.length > 80 ? t.slice(0, 78) + "…" : t) + "</option>"; }).join("") +
         "</select>" +
         (x.cond ? '<p class="cond-txt">' + esc(nom(CAT.condiciones, x.cond)) + "</p>" : "") +
-        '</div><div class="acc">' + btnCopiar("cond", c.nro, x.cond) + "</div></div>";
+        '</div>' + campoForm(c, x) + '<div class="acc">' + btnCopiarT("cond", c.nro, x.cond, "Copiar condición a otros contratos") + btnCopiarT("form", c.nro, x.form, "Copiar formulario a otros contratos") + "</div></div>";
     });
   }
+  /* D-209: segundo desplegable de la sección 3, sin opción precargada; debajo, qué le pide al transportista */
+  function campoForm(c, x) {
+    var id = "fm-" + c.nro, o = null;
+    CAT.formularios.forEach(function (f) { if (f.id === x.form) o = f; });
+    return '<div class="campo"><label for="' + id + '">Formulario Mobile</label><select id="' + id + '" data-k="form" data-ref="' + c.nro + '"><option value="">Elegir…</option>' +
+      CAT.formularios.map(function (f) { return '<option value="' + f.id + '"' + (x.form === f.id ? " selected" : "") + ">" + esc(f.nombre) + "</option>"; }).join("") + "</select>" +
+      (o ? '<p class="cond-txt">' + esc(o.detalle) + "</p>" : "") + "</div>";
+  }
+  function btnCopiarT(k, nro, val, txt) { return val ? '<button type="button" class="btn btn-ghost btn-sm" data-copiar="' + k + '" data-nro="' + nro + '">' + esc(txt) + "</button>" : ""; }
   function v3() {
     var m = migrando(r, cart); if (!m.length) return sinMigrar();
     return porCliente(m, function (c) {
@@ -228,16 +239,17 @@
       PASOS.slice(0, ULT).map(function (s, i) { return p[i] ? '<button type="button" class="lnk" data-ir="' + i + '">' + esc(s.t) + " (" + p[i] + ")</button>" : ""; }).filter(Boolean).join(" · ") + "</div></div>";
     var filas = contratos(cart).map(function (c) {
       var x = r.c[c.nro] || {}, mg = activo(x), ina = inactivo(x), cv = mg ? cicloVal(c, x) : "";
-      if (ina) return "<tr><td>" + esc(c.cli.razon) + "</td><td>" + esc(c.nro) + "</td><td>" + esc(CAT.inactivo.nombre) + '</td><td colspan="6">Toma la configuración de Integra</td></tr>';
+      if (ina) return "<tr><td>" + esc(c.cli.razon) + "</td><td>" + esc(c.nro) + "</td><td>" + esc(CAT.inactivo.nombre) + '</td><td colspan="7">Toma la configuración de Integra</td></tr>';
       return "<tr><td>" + esc(c.cli.razon) + "</td><td>" + esc(c.nro) + "</td><td>" + esc(x.m ? CAT.migraNombre(x.m, x.mot) : "—") + "</td>" +
         "<td>" + (mg ? esc(CAT.cicloEst[cv] || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(corto(x.cond) || "—") : "") + "</td>" +
+        "<td>" + (mg ? esc(nom(CAT.formularios, x.form) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(nom(CAT.slas, x.sla) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(nom(CAT.etiquetas, r.e[c.cli.id]) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(CAT.integNombre(x.ia) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(CAT.integNombre(x.in) || "—") : "") + "</td></tr>";
     }).join("");
-    h += '<div class="tabla-wrap"><table><caption class="sr-only">Resumen de tus respuestas</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Contrato</th><th scope="col">¿Migra?</th><th scope="col">Ciclo de vida</th><th scope="col">Condición</th><th scope="col">SLA</th><th scope="col">Etiqueta</th><th scope="col">Integración Alta</th><th scope="col">Integración Novedades</th></tr></thead><tbody>' + filas + "</tbody></table></div>";
+    h += '<div class="tabla-wrap"><table><caption class="sr-only">Resumen de tus respuestas</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Contrato</th><th scope="col">¿Migra?</th><th scope="col">Ciclo de vida</th><th scope="col">Condición</th><th scope="col">Formulario Mobile</th><th scope="col">SLA</th><th scope="col">Etiqueta</th><th scope="col">Integración Alta</th><th scope="col">Integración Novedades</th></tr></thead><tbody>' + filas + "</tbody></table></div>";
     h += '<div class="envio"><button type="button" class="btn btn-primary" id="btnEnviar"' + (t.pen ? " disabled" : "") + ">Enviar al equipo de migración por Teams</button>" +
       '<button type="button" class="btn btn-secondary" id="btnCopiarCod"' + (t.pen ? " disabled" : "") + ">Copiar código</button></div>" +
       '<p class="small">Se abre un chat de Teams con el equipo de migración y el mensaje ya escrito. Solo apretá <strong>Enter</strong>. Si Teams no se abre, usá «Copiar código» y pegalo en ese chat.</p>' +
@@ -269,12 +281,12 @@
   function ir(i) { paso = i; render(); var h = document.getElementById("pasoT"); h.focus(); h.scrollIntoView({ block: "start" }); }
 
   /* ---------- copiar a otros contratos ---------- */
-  var TIT = { cond: "condición de entrega", sla: "SLA", integ: "integraciones" };
+  var TIT = { cond: "condición de entrega", form: "formulario Mobile", sla: "SLA", integ: "integraciones" };
   var copia = null;
   function abrirCopia(k, nro) {
     var x = r.c[nro], otros = migrando(r, cart).filter(function (c) { return c.nro !== nro; });
     copia = { k: k, nro: nro, val: k === "integ" ? { ia: x.ia || "", "in": x.in || "" } : x[k] };
-    var txt = k === "integ" ? "Alta: " + (CAT.integNombre(x.ia) || "—") + " · Novedades: " + (CAT.integNombre(x.in) || "—") : k === "sla" ? nom(CAT.slas, x.sla) : corto(x.cond);
+    var txt = k === "integ" ? "Alta: " + (CAT.integNombre(x.ia) || "—") + " · Novedades: " + (CAT.integNombre(x.in) || "—") : k === "sla" ? nom(CAT.slas, x.sla) : k === "form" ? nom(CAT.formularios, x.form) : corto(x.cond);
     document.getElementById("copiaT").textContent = "Copiar " + TIT[k];
     document.getElementById("copiaD").textContent = "«" + txt + "» del contrato " + nro + ". Ya vienen marcados los que todavía no tienen respuesta.";
     document.getElementById("copiaL").innerHTML = otros.length ? otros.map(function (c) {
