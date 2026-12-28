@@ -2,7 +2,7 @@
 (function (g) {
   "use strict";
   g.REL_CAT = {
-    version: "0.6",
+    version: "0.7",
     destino: "psanchez@andreani.com",
     migrar: [
       { id: "si", nombre: "Migrar" },
@@ -33,18 +33,41 @@
       { id: "I", corto: "Gestión de firma de contrato", nombre: "Gestion de firma de contrato-Ver instructivo" },
       { id: "K", corto: "Mayor de 13", nombre: "Mayor de 13 años, solicitando exhibición Documento que acredite Identidad" }
     ],
-    /* Formulario Mobile de entrega (D-209, 16/12): los 4 estándar B2C propuestos en T-036 (B2C-A a D), sin opción precargada.
-       En el envío: a / b / c / d. Si cambia la propuesta, se ajustan estos textos. */
+    /* Formulario Mobile de entrega (D-226, 28/12, Pablo): 5 estándar B2C, sin opción precargada. En el envío v4: A / B / C / D / E.
+       Reemplaza la propuesta del 16/12 (D-209, ids a–d), que queda en formulariosViejos solo para leer envíos anteriores en el tablero. */
     formularios: [
-      { id: "a", corto: "DNI o Mi Argentina + firma", nombre: "Identificación con DNI o Mi Argentina + firma", detalle: "El transportista escanea el DNI o Mi Argentina de quien recibe (con eso arma la constancia digital de la entrega) y le pide la firma en la documentación. Permite agrupar los envíos que van al mismo domicilio." },
-      { id: "b", corto: "DNI o Mi Argentina + firma + foto del sello", nombre: "Identificación con DNI o Mi Argentina + firma + foto del sello", detalle: "Igual que el anterior y, además, el transportista saca una foto del sello en la documentación." },
-      { id: "c", corto: "Firma en la documentación", nombre: "Firma en la documentación", detalle: "Quien recibe firma la documentación. Permite agrupar los envíos que van al mismo domicilio." },
-      { id: "d", corto: "Aplicación FLEX", nombre: "Aplicación FLEX", detalle: "La entrega se registra con la aplicación FLEX. No permite agrupar envíos." }
+      { id: "A", corto: "B2C A · Identificación + firma", nombre: "B2C A - Identificación de receptor (Nombre, Apellido y DNI) + Firma", detalle: "El transportista registra nombre, apellido y DNI de quien recibe y le pide la firma." },
+      { id: "B", corto: "B2C B · Identificación + firma + foto DNI", nombre: "B2C B - Identificación de receptor (Nombre, Apellido y DNI) + Firma + Foto DNI", detalle: "Igual que B2C A y, además, el transportista saca una foto del DNI de quien recibe." },
+      { id: "C", corto: "B2C C · Identificación + firma + foto sello", nombre: "B2C C - Identificación de receptor (Nombre, Apellido y DNI) + Firma + Foto Sello", detalle: "Igual que B2C A y, además, el transportista saca una foto del sello." },
+      { id: "D", corto: "B2C D · Conformación remota", nombre: "B2C D - Conformación remota (Solo Firma de quien recibe)", detalle: "Solo se toma la firma de quien recibe." },
+      { id: "E", corto: "B2C E · Aplicación Flex", nombre: "B2C E - Aplicación Flex", detalle: "La entrega se registra con la aplicación Flex." }
+    ],
+    formulariosViejos: [
+      { id: "a", corto: "(16/12) DNI o Mi Argentina + firma", nombre: "Propuesta del 16/12: Identificación con DNI o Mi Argentina + firma" },
+      { id: "b", corto: "(16/12) DNI o Mi Argentina + firma + foto del sello", nombre: "Propuesta del 16/12: Identificación con DNI o Mi Argentina + firma + foto del sello" },
+      { id: "c", corto: "(16/12) Firma en la documentación", nombre: "Propuesta del 16/12: Firma en la documentación" },
+      { id: "d", corto: "(16/12) Aplicación FLEX", nombre: "Propuesta del 16/12: Aplicación FLEX" }
     ],
     // SLA por contrato (D-185)
     slas: [
       { id: "est", nombre: "SLA estándar" },
       { id: "cus", nombre: "SLA custom" }
+    ],
+    /* Producto por contrato (D-226, 28/12): PROVISORIO, los mismos del prototipo de ABM Contratos (T-007, D-205).
+       Cuando Productos pase la lista definitiva, se reemplaza acá (los ids viejos que ya no existan quedan como pendientes en los borradores). */
+    productos: [
+      { id: "sobre", nombre: "Sobre" },
+      { id: "doc-andreani", nombre: "Documento Andreani" },
+      { id: "tarjeta", nombre: "Tarjeta financiera" },
+      { id: "smaller", nombre: "Smaller" },
+      { id: "bigger", nombre: "Bigger" },
+      { id: "pallet", nombre: "Pallet" },
+      { id: "liquidos", nombre: "Líquidos y frágiles" },
+      { id: "frio", nombre: "Cadena de frío" },
+      { id: "asegurada", nombre: "Logística asegurada" },
+      { id: "punto", nombre: "Punto a punto" },
+      { id: "llega-hoy", nombre: "Llega hoy" },
+      { id: "inversa", nombre: "Logística inversa" }
     ],
     // Por cliente (D-183)
     etiquetas: [
