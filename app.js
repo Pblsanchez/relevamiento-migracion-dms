@@ -3,7 +3,8 @@
    v0.4.0 (D-185, 07/12): ciclo actual vs. sugerido por contrato, condiciones definitivas, sección SLA, Integraciones en dos niveles (Alta y Novedades) con push / pull.
    v0.5.0 (D-189, 09/12): «Migrar» con opción «Migrar inactivo» (opcional; el contrato no responde los pasos 2 a 6, toma la configuración de Integra); «No migrar» sin motivo.
    v0.6.0 (D-209, 16/12): formulario Mobile en la sección 3 (segundo desplegable con los 4 estándar B2C, sin opción precargada); envío v3.
-   v0.7.0 (D-226, 28/12): formulario Mobile con los 5 estándar B2C A–E; la pantalla 4 pasa a «SLA y producto» (producto por contrato, lista provisoria del ABM); envío v4. */
+   v0.7.0 (D-226, 28/12): formulario Mobile con los 5 estándar B2C A–E; la pantalla 4 pasa a «SLA y producto» (producto por contrato, lista provisoria del ABM); envío v4.
+   v0.7.1 (D-227, 28/12): la pantalla 4 pasa a «Producto y SLA»: primero el producto y después el SLA, que se habilita al elegir el producto (el SLA estándar depende del producto). */
 (function (g) {
   "use strict";
   var CAT = g.REL_CAT, INA = CAT.inactivo.id;
@@ -94,7 +95,7 @@
     { t: "Contratos a migrar", d: "Marcá contrato por contrato si se migra a DMS. Si se migra pero está inactivo, marcá también «Migrar inactivo». En los clientes con varios contratos tenés un atajo para responderlos juntos; igual revisá cada servicio, que podés cambiarlo." },
     { t: "Ciclo de vida", d: "Para cada contrato que se migra te mostramos el ciclo de vida que tiene hoy en Integra y el que sugerimos para DMS. Indicá si pasa al sugerido. Si ya tiene el sugerido, no hay nada que responder." },
     { t: "Condición de entrega y formulario Mobile", d: "Para cada contrato que se migra, elegí la condición de entrega y el formulario Mobile que usa el transportista al entregar. Una opción de cada una por contrato." },
-    { t: "SLA y producto", d: "Para cada contrato que se migra, indicá si trabaja con el SLA estándar o con un SLA custom, y qué producto es." },
+    { t: "Producto y SLA", d: "Para cada contrato que se migra, elegí primero el producto y después el SLA. El SLA depende del producto: un Bigger estándar no tiene los mismos tiempos que un Smaller estándar." },
     { t: "Tipo de etiqueta", d: "Por cliente: ¿usa la etiqueta estándar de Andreani (la de andreani.com o la integrada por API) o un desarrollo propio?" },
     { t: "Integraciones", d: "Para cada contrato que se migra, marcá cómo da de alta los envíos y cómo recibe las novedades: Andreani.com, API o WAPI (podés marcar más de una). Si es API o WAPI, indicá si es push, pull o los dos." },
     { t: "Revisar y enviar", d: "Revisá el resumen y mandalo. Se abre Teams con el mensaje ya escrito: solo tenés que apretar Enter." }
@@ -202,11 +203,11 @@
     var m = migrando(r, cart); if (!m.length) return sinMigrar();
     return porCliente(m, function (c) {
       var x = r.c[c.nro];
-      return '<div class="cto">' + cabCto(c, x.sla && x.prod) + '<div class="sub"><span class="sub-t">SLA</span>' + radios("sla-" + c.nro, "sla", CAT.slas, x.sla, { ref: c.nro, label: "SLA del contrato " + c.nro }) + "</div>" +
-        campoProd(c, x) + '<div class="acc">' + btnCopiarT("sla", c.nro, x.sla, "Copiar SLA a otros contratos") + btnCopiarT("prod", c.nro, x.prod, "Copiar producto a otros contratos") + "</div></div>";
+      return '<div class="cto">' + cabCto(c, x.sla && x.prod) + campoProd(c, x) + campoSla(c, x) +
+        '<div class="acc">' + btnCopiarT("prod", c.nro, x.prod, "Copiar producto a otros contratos") + btnCopiarT("sla", c.nro, x.sla && x.prod, "Copiar SLA a otros contratos") + "</div></div>";
     }, function (cli) {
-      var n = migCli(cli).length;
-      return conAtajo(cart, n) ? barraTodo("sla", cli, CAT.slas, n, "Sus " + n + " contratos a migrar:") : "";
+      var n = migCli(cli).filter(function (c) { return !!r.c[c.nro].prod; }).length;
+      return conAtajo(cart, n) ? barraTodo("sla", cli, CAT.slas, n, "SLA de sus " + n + " contratos con producto elegido:") : "";
     });
   }
   /* D-226: producto por contrato (lista provisoria), sin opción precargada */
@@ -214,6 +215,13 @@
     var id = "pr-" + c.nro;
     return '<div class="campo"><label for="' + id + '">Producto</label><select id="' + id + '" data-k="prod" data-ref="' + c.nro + '"><option value="">Elegir…</option>' +
       CAT.productos.map(function (p) { return '<option value="' + p.id + '"' + (x.prod === p.id ? " selected" : "") + ">" + esc(p.nombre) + "</option>"; }).join("") + "</select></div>";
+  }
+  /* D-227: el SLA va después del producto y se habilita al elegirlo (cascada: el producto define su SLA estándar) */
+  function campoSla(c, x) {
+    if (!x.prod) return '<div class="sub"><span class="sub-t">SLA</span><p class="small cv-nota">Elegí primero el producto: el SLA estándar depende del producto.</p></div>';
+    var p = nom(CAT.productos, x.prod);
+    return '<div class="sub"><span class="sub-t">SLA para ' + esc(p) + '</span>' + radios("sla-" + c.nro, "sla", CAT.slas, x.sla, { ref: c.nro, label: "SLA del contrato " + c.nro + " para " + p }) +
+      '<p class="small cv-nota">El SLA estándar toma los tiempos definidos para ' + esc(p) + '.</p></div>';
   }
   function v4() {
     var ks = clientesMig(r, cart); if (!ks.length) return sinMigrar();
@@ -252,13 +260,13 @@
         "<td>" + (mg ? esc(CAT.cicloEst[cv] || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(corto(x.cond) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(nom(CAT.formularios, x.form) || "—") : "") + "</td>" +
-        "<td>" + (mg ? esc(nom(CAT.slas, x.sla) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(nom(CAT.productos, x.prod) || "—") : "") + "</td>" +
+        "<td>" + (mg ? esc(nom(CAT.slas, x.sla) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(nom(CAT.etiquetas, r.e[c.cli.id]) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(CAT.integNombre(x.ia) || "—") : "") + "</td>" +
         "<td>" + (mg ? esc(CAT.integNombre(x.in) || "—") : "") + "</td></tr>";
     }).join("");
-    h += '<div class="tabla-wrap"><table><caption class="sr-only">Resumen de tus respuestas</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Contrato</th><th scope="col">¿Migra?</th><th scope="col">Ciclo de vida</th><th scope="col">Condición</th><th scope="col">Formulario Mobile</th><th scope="col">SLA</th><th scope="col">Producto</th><th scope="col">Etiqueta</th><th scope="col">Integración Alta</th><th scope="col">Integración Novedades</th></tr></thead><tbody>' + filas + "</tbody></table></div>";
+    h += '<div class="tabla-wrap"><table><caption class="sr-only">Resumen de tus respuestas</caption><thead><tr><th scope="col">Cliente</th><th scope="col">Contrato</th><th scope="col">¿Migra?</th><th scope="col">Ciclo de vida</th><th scope="col">Condición</th><th scope="col">Formulario Mobile</th><th scope="col">Producto</th><th scope="col">SLA</th><th scope="col">Etiqueta</th><th scope="col">Integración Alta</th><th scope="col">Integración Novedades</th></tr></thead><tbody>' + filas + "</tbody></table></div>";
     h += '<div class="envio"><button type="button" class="btn btn-primary" id="btnEnviar"' + (t.pen ? " disabled" : "") + ">Enviar al equipo de migración por Teams</button>" +
       '<button type="button" class="btn btn-secondary" id="btnCopiarCod"' + (t.pen ? " disabled" : "") + ">Copiar código</button></div>" +
       '<p class="small">Se abre un chat de Teams con el equipo de migración y el mensaje ya escrito. Solo apretá <strong>Enter</strong>. Si Teams no se abre, usá «Copiar código» y pegalo en ese chat.</p>' +
@@ -324,7 +332,7 @@
     cli.contratos.forEach(function (c) {
       var x = rc(r, c.nro);
       if (k === "m") { x.m = val; delete x.mot; n++; }
-      else if (k === "sla" && activo(x)) { x.sla = val; n++; }
+      else if (k === "sla" && activo(x) && x.prod) { x.sla = val; n++; }
       else if (k === "ciclo" && activo(x) && preguntaCiclo(info[c.nro])) { x.ciclo = val; n++; }
     });
     guardar();
